@@ -104,12 +104,3 @@ export function generales(ref) {
   return [ref.medidas.length + ref.deducir.length + ref.kg_m.length + ref.distribuir.length
     + Object.keys(ref.miniaturas).length + ref.demo.length, malas];
 }
-
-/**
- * ¿El caso tiene algún ítem con marco de ángulo? Regla nueva de la PWA (25-nov, Max: travesaños, relleno y chapa
- * adentro de la L, hasta las alas); la PC todavía no la tiene: esos casos no se comparan con el escritorio.
- */
-export function conMarcoAngulo(ref, caso) {
-  const angulos = new Set(ref.materiales.filter((m) => m.forma === "angulo").map((m) => m.nombre));
-  return caso.items.some((it) => angulos.has(it.perfil_marco));
-}

@@ -111,7 +111,31 @@ def item_azar(rnd, tipos, nombres):
           "armado": rnd.choice(["a_tope", "pasantes"]), "holg_lat": float(rnd.choice([10, 5, 20])),
           "holg_centro": float(rnd.choice([10, 5, 15])), "luz_piso": float(rnd.choice([30, 0, 50])),
           "solape": float(rnd.choice([100, 150, 0])), "esp_chapa": float(rnd.choice([1.5, 0.9, 2]))}
+    opciones_nuevas(rnd, it)
     return it
+
+
+def opciones_nuevas(rnd, it):
+    """28-nov: lo que antes era solo de la PWA (ahora también en la PC): cada opción con alguna probabilidad."""
+    if rnd.random() < 0.4:
+        it["trav_lado"] = rnd.choice(["adelante", "atras"])
+    if rnd.random() < 0.4:
+        it["chapa_trav"] = rnd.choice(["atras", "a_tope"])
+    if rnd.random() < 0.4:
+        it["cruce"] = rnd.choice(["cruzadas", "plano"])
+    for k in ("frente_marco", "frente_trav", "frente_relleno"):
+        if rnd.random() < 0.3:
+            it[k] = "b"
+    if it["tipo"] == "reja_ventana" and rnd.random() < 0.4:
+        if rnd.random() < 0.6:
+            it.update(sob_lat=float(rnd.choice([0, 30, 50])), sob_arr=float(rnd.choice([0, 40, 25.5])),
+                      sob_abj=float(rnd.choice([0, 30, 60])))
+        else:
+            it["holg_hueco"] = float(rnd.choice([5, 10, 2.5]))
+    if it["tipo"] != "reja_ventana" and rnd.random() < 0.35:
+        it.update(trav_modo="doble", franja=float(rnd.choice([200, 150, 260.5])), n_franja=rnd.choice([0, 0, 4, 6, 9]))
+    if it["tipo"] != "reja_ventana" and it["relleno"] == "chapa" and rnd.random() < 0.5:
+        it["n_panos"] = rnd.choice([2, 3, 4])
 
 
 def main():
@@ -146,6 +170,29 @@ def main():
                dict(base, ancho="abc", cantidad=0, n_trav=40),
                dict(base, ancho=7000, perfil_relleno="Tubo 100×50×2", relleno="horizontales", luz_max=200)]
     fijos += [[e] for e in errores]
+    # 28-nov: las opciones que antes eran solo de la PWA, una por una (también con marco de ángulo)
+    ang = "Ángulo 1 1/4\" × 1/8\""
+    nuevos = [dict(base, sob_lat=50, sob_arr=40, sob_abj=30), dict(base, holg_hueco=5),
+              dict(base, sob_lat=-1), dict(base, relleno="cuadricula", cruce="plano", luz_max=120),
+              dict(base, relleno="rombos", cruce="plano", luz_max=120), dict(base, perfil_marco=ang),
+              dict(base, perfil_marco=ang, relleno="diagonales", n_trav=1),
+              dict(base, perfil_marco=ang, relleno="chapa", n_trav=1, chapa_trav="a_tope"),
+              dict(base, perfil_marco="Tubo 60×40×2", frente_marco="b", perfil_relleno="Planchuela 1 1/2 x 3/16\"",
+                   frente_relleno="b", n_trav=1),
+              dict(base, relleno="chapa", n_trav=2, chapa_trav="a_tope"),
+              dict(base, armado="pasantes", n_trav=1, trav_lado="atras")]
+    if a.todos:
+        port = dict(base, tipo="batiente_2", ancho=3000, alto=2000)
+        nuevos += [dict(port, trav_modo="doble", franja=200, n_franja=6), dict(port, trav_modo="doble", franja=0),
+                   dict(port, trav_modo="doble", franja=1800), dict(port, trav_modo="doble", n_franja=30, franja=200),
+                   dict(port, relleno="chapa", n_panos=3), dict(port, relleno="chapa", n_panos=3, trav_modo="doble",
+                                                                  n_franja=4),
+                   dict(port, relleno="chapa", n_panos=10, ancho=300), dict(port, perfil_marco=ang, trav_modo="doble",
+                                                                           n_franja=5),
+                   dict(port, tipo="corredizo", relleno="horizontales", trav_modo="doble"),
+                   dict(port, perfil_marco="Tubo 60×40×2", frente_marco="b", perfil_trav="Tubo 100×50×2",
+                        frente_trav="b")]
+    fijos += [[e] for e in nuevos]
     if a.todos:
         fijos.append([dict(base, tipo="batiente_2", ancho=40, alto=2000, holg_lat=10, holg_centro=10)])
     for _ in range(120 if a.todos else 80):

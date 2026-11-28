@@ -63,9 +63,9 @@ export const ITEM_DEF = {
   // diseño libre). Solo para la barra «Modelo: … · modificado»; el cálculo no lo usa (portones/modelos.js)
   modelo: "",
 };
-/** Claves del ítem que la PC no tiene (las ignora al abrir el .nesting). */
-export const SOLO_PWA = ["trav_lado", "chapa_trav", "cruce", "frente_marco", "frente_trav", "frente_relleno",
-  "sob_lat", "sob_arr", "sob_abj", "holg_hueco", "trav_modo", "franja", "n_franja", "n_panos", "modelo"];
+/** Claves del ítem que la PC no tiene (las ignora al abrir el .nesting). 28-nov: ninguna (la PC tiene todo lo de
+ * la PWA; una PC vieja ignora las que no conoce). */
+export const SOLO_PWA = [];
 
 /** Reja de ventana: ¿va sobrepuesta (sobresale de algún lado) o adentro del hueco? */
 export const rejaSobrepuesta = (it) => it.tipo === "reja_ventana" && (it.sob_lat > 0 || it.sob_arr > 0 || it.sob_abj > 0);
