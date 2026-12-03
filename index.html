@@ -6,7 +6,7 @@
   <title>optiMAX Taller · Herramientas para el taller</title>
   <meta name="description" content="optiMAX Taller en el celular: desarrollos de chapa, rejas y portones, barras y guillotina.">
   <meta name="apple-mobile-web-app-title" content="optiMAX Taller">
-  <meta name="theme-color" content="#edf0f3">
+  <meta name="theme-color" content="#242729">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="img/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="img/icono-180.png">
@@ -14,14 +14,18 @@
   <link rel="preload" href="fuentes/barlow-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body class="en-inicio">
   <header class="cabecera">
     <a href="#" class="logo-enlace" aria-label="optiMAX Taller, inicio"><img class="logo" src="img/logo.png" alt="optiMAX" width="443" height="96"></a>
     <span class="marca-taller" aria-hidden="true">TALLER</span>
+    <nav class="migas" id="migas" aria-label="Ubicación" hidden>
+      <a href="#" class="volver" aria-label="Volver a Inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-7 7 7 7M4 12h16"/></svg></a>
+      <span class="migas-mod" id="migas-mod"></span>
+    </nav>
     <div class="cab-acc">
       <button class="btn-instalar" type="button" id="btn-instalar" aria-label="Instalar la app" title="Instalar la app" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg></button>
-      <button class="btn-pro" type="button" data-abre-pro>Comprar PRO</button>
+      <button class="btn-pro" type="button" data-abre-pro aria-label="Comprar PRO"><span>Comprar </span>PRO</button>
     </div>
   </header>
 
@@ -37,10 +41,6 @@
   </section>
 
   <div class="aviso-lic" id="aviso-lic" role="alert" hidden></div>
-
-  <nav class="migas" id="migas" aria-label="Ubicación" hidden>
-    <a href="#" class="volver">← Inicio</a><span class="migas-mod" id="migas-mod"></span>
-  </nav>
 
   <main id="pantalla"></main>
 

@@ -14,6 +14,7 @@ import { ponerContexto, abrirPro, PRECIO } from "../hoja-pro.js";
 import { abrirSalida, activarBoton, cerrarSalida } from "../salida.js";
 import { armarTrabajos } from "../trabajos.js";
 import { abrir3D, cerrar3D } from "./portones3d.js";
+import { selectorVista } from "./visor3d.js";
 
 const CLAVE = "optimax-portones";
 // topes de los botones − / + (los demás: desde 1)
@@ -55,7 +56,7 @@ const $ = (s) => raiz.querySelector(s);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const n1 = (v) => miles(v, 1, true);
 let raiz, est, observador = null, salidaPdf = null, pro = false, optPro = null, rutaOpt = null, reloj, calc = null, sel = null, avisoDemo = "";
-let trabajos = null;
+let trabajos = null, vistas;
 let trabajador = null, ocupado = false, pedido = 0, alVolver = null, completa = null, zoom = 1;
 const cache = new Map();                 // resultados del optimizador completo (como portones._MEMO)
 
@@ -116,7 +117,7 @@ const SECCIONES = [
   ["medidas", "Medidas", '<path d="M3 17h18M3 17v-3M21 17v-3M7 17v-2M12 17v-3M17 17v-2"/>'],
   ["perfiles", "Perfiles", '<path d="M5 5h14v14H5Z"/><path d="M8 8h8v8H8Z"/>'],
   ["relleno", "Relleno", '<path d="M4 4h16v16H4ZM9 4v16M14 4v16"/>'],
-  ["lista", "Lista", '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'],
+  ["lista", "Lista de corte", '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'],
 ];
 let movidos = null, hojaAbierta = true, sinEspiar = 0, reloj2 = null;
 const mover = (n, destino) => { if (n) destino.append(n); };
@@ -141,6 +142,9 @@ function armarHoja() {
   mover($("#p-demo"), vista);
   mover($("#p-error"), vista);
   mover($(".p-elev"), vista);
+  const medidas = document.createElement("div");
+  medidas.id = "p-medidas-rapidas";
+  vista.after(medidas);
   const hoja = document.createElement("section");
   hoja.id = "p-hoja";
   hoja.className = "p-hoja";
@@ -183,7 +187,7 @@ function desarmarHoja() {
   for (const n of movidos.res) if (n) res.append(n);
   $("#p-resumen").after(movidos.fig);
   movidos = null;
-  for (const id of ["#p-hoja", "#p-hoja-nav", "#p-vista-arriba"]) $(id)?.remove();
+  for (const id of ["#p-hoja", "#p-hoja-nav", "#p-vista-arriba", "#p-medidas-rapidas"]) $(id)?.remove();
   removeEventListener("resize", alRedimensionar);
   document.body.classList.remove("modo-hoja");
   raiz.style.removeProperty("--p-elev-h");
@@ -193,6 +197,10 @@ function abrirHoja(si, medir = true) {
   hojaAbierta = si;
   const hoja = $("#p-hoja");
   if (!hoja) return;
+  const medidas = $(".p-medidas");
+  const seccion = hoja.querySelector('[data-sec="medidas"]');
+  const destino = si ? seccion : $("#p-medidas-rapidas");
+  if (medidas.parentElement !== destino) destino.prepend(medidas);
   hoja.classList.toggle("cerrada", !si);
   hoja.setAttribute("aria-hidden", String(!si));
   hoja.inert = !si;
@@ -224,7 +232,9 @@ function medirVista() {
   if (!fig || !nav || !hoja) return;
   const arriba = fig.getBoundingClientRect().top + window.scrollY;
   const abajo = nav.getBoundingClientRect().height + (hojaAbierta ? hoja.getBoundingClientRect().height : 0);
-  raiz.style.setProperty("--p-elev-h", `${Math.max(170, Math.floor(window.innerHeight - arriba - abajo - 8))}px`);
+  const espacioMedidas = hojaAbierta ? 0 : 112;
+  const alto = Math.floor(window.innerHeight - arriba - abajo - espacioMedidas - 12);
+  raiz.style.setProperty("--p-elev-h", `${Math.max(220, Math.min(510, alto))}px`);
 }
 function alRedimensionar() {
   clearTimeout(reloj2);
@@ -260,6 +270,7 @@ export function desmontar() {
   document.body.classList.remove("modo-hoja");
   movidos = null;
   clearTimeout(reloj);
+  clearTimeout(reloj2);
   cerrarSalida();
   observador?.disconnect();
   pedido++;
@@ -311,14 +322,14 @@ const PLANTILLA = `
     <button type="button" class="p-modelo-barra" id="p-modelo-barra" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4ZM4 12h16M9 4v16M15 4v16"/></svg>
       <span class="p-mb-txt"><b>Modelo:</b> <span id="p-mb-nom"></span></span><span class="p-mb-mod" id="p-mb-mod" hidden>· modificado</span>
-      <span class="p-mb-ir">Cambiar</span>
+      <span class="p-mb-ir">Modelos</span>
     </button>
     <div class="grupo">
     <h2 class="sub">Tipo</h2>
     <div class="p-tarjetas p-tipos" id="p-tipos"></div>
     ${paso("cantidad", "Cantidad iguales")}
     </div>
-    <div class="grupo">
+    <div class="grupo p-medidas">
     <h2 class="sub">Medidas</h2>
     ${campo("ancho")}${campo("alto")}
     ${campo("sob_lat")}${campo("sob_arr")}${campo("sob_abj")}${campo("holg_hueco")}
@@ -385,14 +396,23 @@ const PLANTILLA = `
     <div id="p-resultado">
       <div class="resumen" id="p-resumen"></div>
       <figure class="p-elev">
+        <div class="p-vista-titulo">
+          <b id="p-vista-tipo"></b>
+          <div class="vista-modos" role="group" aria-label="Vista del diseño">
+            <button type="button" id="p-2d" aria-pressed="true">Plano</button>
+            <button type="button" class="btn-3d" id="p-3d" aria-pressed="false">3D</button>
+          </div>
+        </div>
+        <div id="p-plano" class="p-plano">
         <div class="p-elev-cab">
           <span class="p-luz" id="p-luz"></span>
           <label class="tilde tilde-chica"><input type="checkbox" id="p-cotas"> Cotas<span class="tag" id="p-cotas-pro" hidden>PRO</span></label>
-          <button type="button" class="btn-3d" id="p-3d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5Z"/><path d="M3.5 7.25L12 12l8.5-4.75M12 12v9.5"/></svg>Ver en 3D</button>
           <button type="button" class="btn-sec btn-chico btn-ampliar" id="p-ampliar" aria-label="Ampliar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="p-amp-txt">Ampliar</span></button>
         </div>
         <div class="p-dibujo" id="p-dibujo"></div>
-        <figcaption class="nota" id="p-elev-nota">Tocá una pieza para ver dónde va y su renglón en la lista.</figcaption>
+        <p class="nota" id="p-elev-nota">Tocá una pieza para ver dónde va y su renglón en la lista.</p>
+        </div>
+        <div class="vista-3d" id="p-visor" hidden></div>
       </figure>
       <p class="nota p-aviso" id="p-avisos" hidden></p>
       <div class="p-candado" id="p-candado" hidden></div>
@@ -747,9 +767,9 @@ function armarEventos() {
   }
   $("#p-cotas").addEventListener("change", (e) => cambioCotas(e.target));
   $("#p-ampliar").addEventListener("click", abrirCompleta);
-  $("#p-3d").addEventListener("click", () => {
-    if (!calc?.resultados[0]) return;
-    abrir3D(calc.resultados[0], perfiles(), opciones3D(est.item));
+  vistas = selectorVista({
+    plano: $("#p-2d"), boton3D: $("#p-3d"), dibujo: $("#p-plano"), destino: $("#p-visor"),
+    abrir: (visor) => abrir3D(calc.resultados[0], perfiles(), { ...opciones3D(est.item), visor }),
   });
   $("#p-admin").addEventListener("click", abrirPerfiles);
   $("#hoja-perfiles").addEventListener("close", cerrarPerfiles);
@@ -1031,6 +1051,8 @@ function mostrar() {
   err.hidden = !c.errores.length;
   $("#p-resultado").hidden = !R;
   $(".p-elev").hidden = !R;                           // en el celular el dibujo está fuera de #p-resultado
+  $("#p-vista-tipo").textContent = P.TEXTO[est.item.tipo] || "Diseño";
+  vistas.actualizar(R);
   medirVista();
   if (!R) { $("#p-opt").hidden = true; return; }
   const marcas = c.filas.length, perfs = c.grupos.length;
@@ -1315,6 +1337,7 @@ function armarGaleria() {
 }
 
 function mostrarGaleria(volver = false) {
+  vistas.volverAlPlano();
   galPara = est.item.modelo ? M.paraDe(est.item.tipo) : "porton";   // la primera vez, los portones
   $("#p-gal-volver").hidden = !volver;
   raiz.classList.add("p-en-galeria");

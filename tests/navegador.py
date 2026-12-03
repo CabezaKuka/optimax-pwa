@@ -113,24 +113,17 @@ def celular(b, base, cap):
             "inicio: las 4 fotos cargan")
     control([pg.locator(".mod").nth(k).get_attribute("href") for k in range(4)] ==
             ["#chapa", "#portones", "#barras", "#guillotina"], "inicio: orden chapa, portones, barras, guillotina")
-    control(pg.locator(".mod-desc").count() == 4 and "Lista de corte" in pg.inner_text(".inicio"),
-            "inicio: cada tarjeta con su descripción")
     caja = [pg.locator(".mod").nth(k).bounding_box() for k in range(4)]
-    control(all(abs(c["x"] - caja[0]["x"]) < 1 for c in caja) and caja[1]["y"] > caja[0]["y"] + 50,
-            "inicio: módulos en lista en el celular")
+    control(caja[0]["y"] == caja[1]["y"] and caja[2]["y"] == caja[3]["y"] and caja[2]["y"] > caja[0]["y"],
+            "inicio: cuatro herramientas en grilla en el celular")
     control(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "inicio: sin desborde a lo ancho")
-    control(pg.locator("a.mod .mod-ir").count() == 4, "inicio: cada módulo con su flecha")
-    control(pg.evaluate("(() => { const i = document.querySelector('.ini-portada img'); return i.complete && i.naturalWidth > 0 })()"),
-            "inicio: portada con la imagen")
-    control(pg.inner_text(".ini-tit h1") == "Módulos" and "Qué vas a fabricar" not in pg.inner_text(".inicio")
-            and "optiMAX Taller" not in pg.inner_text(".inicio"), "inicio: «Módulos», sin repetir el nombre")
+    control(pg.inner_text(".ini-tit h1") == "Herramientas", "inicio: título «Herramientas»")
+    control(pg.evaluate("document.querySelector('.logo').naturalWidth > 0"), "inicio: logo real")
     control(pg.is_visible(".marca-taller") and pg.inner_text(".marca-taller") == "TALLER", "cabecera: etiqueta TALLER")
-    tira = pg.inner_text(".ini-pro")
-    control("Con la PRO:" in tira and "costos" in tira and ("250 Bs" in tira or "20 USDT" in tira), f"inicio DEMO: tira de la PRO ({tira[:60]}…)")
     control(pg.is_hidden(".pie"), "inicio: sin el pie")
-    pg.click(".ini-pro")
+    pg.click("#ini-pro")
     pg.wait_for_selector("#hoja-pro[open]")
-    control(True, "inicio DEMO: la tira abre la compra")
+    control(True, "inicio DEMO: PRO abre la compra")
     pg.keyboard.press("Escape")
     pg.click("#ini-trabajos")
     pg.wait_for_selector("#hoja-pro[open]")
@@ -760,12 +753,12 @@ def instalar(b, base, cap):
     pg.wait_for_timeout(400)                              # termina la animación de entrada
     caja_t = pg.locator("#instalar").bounding_box()
     control(pg.evaluate("getComputedStyle(document.querySelector('#instalar')).position") == "fixed" and
-            caja_t["y"] + caja_t["height"] <= 844 and caja_t["y"] > 844 - 140, f"instalar: el cartel flota abajo de la pantalla ({caja_t})")
+            caja_t["y"] + caja_t["height"] <= pg.locator(".taller-nav").bounding_box()["y"], f"instalar: el cartel flota encima de la barra ({caja_t})")
     pg.mouse.wheel(0, 3000)
     pg.wait_for_timeout(300)
     ult = pg.locator("#ini-trabajos").bounding_box()
-    control(ult["y"] + ult["height"] <= pg.locator("#instalar").bounding_box()["y"] + 1,
-            "instalar: al final de la página el cartel no tapa «Mis trabajos»")
+    control(ult["y"] >= pg.locator("#instalar").bounding_box()["y"] + caja_t["height"],
+            "instalar: el cartel deja accesible «Trabajos»")
     if cap:
         pg.screenshot(path=f"{cap}/i_cartel.png")
     pg.click("#instalar-ok")
@@ -780,9 +773,9 @@ def instalar(b, base, cap):
     pg.wait_for_selector(".inicio")
     control(pg.is_hidden("#instalar") and pg.is_visible("#btn-instalar"), "instalar: cerrado, no vuelve al cambiar de pantalla")
     cab = pg.locator(".cabecera").bounding_box()
-    bi, bp = pg.locator("#btn-instalar").bounding_box(), pg.locator(".btn-pro").bounding_box()
-    control(bi["x"] + bi["width"] <= bp["x"] and abs((bi["y"] + bi["height"] / 2) - (bp["y"] + bp["height"] / 2)) < 3
-            and bp["x"] + bp["width"] <= cab["width"], "instalar: ícono al lado de Comprar PRO, sin desbordar")
+    bi = pg.locator("#btn-instalar").bounding_box()
+    control(bi["x"] + bi["width"] <= cab["width"] and pg.is_visible("#ini-pro"),
+            "instalar: ícono dentro de la cabecera, PRO en la barra inferior")
     if cap:
         pg.screenshot(path=f"{cap}/i_cabecera.png")
     pg.click("#btn-instalar")
@@ -809,7 +802,7 @@ def instalar(b, base, cap):
     pg.wait_for_selector("#piezas")
     pg.evaluate(AVISO_CHROME)
     pg.click("#instalar-cerrar")
-    bp, bt = pg.locator(".btn-pro").bounding_box(), pg.locator(".marca-taller").bounding_box()
+    bp, bt = pg.locator(".btn-pro").bounding_box(), pg.locator("#migas-mod").bounding_box()
     bi = pg.locator("#btn-instalar").bounding_box()
     control(pg.is_visible("#btn-instalar") and bp["x"] + bp["width"] <= 360 and bt["x"] + bt["width"] < bi["x"] and
             pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "instalar: en 360 px la cabecera entra")
@@ -948,11 +941,12 @@ def hoja_portones(b, base, cap=None):
     abierta = lambda: not pg.evaluate("document.querySelector('#p-hoja').classList.contains('cerrada')")
     alto = lambda: pg.locator("#p-dibujo").bounding_box()["height"]
     control(pg.locator("#p-hoja-nav button").count() == 5 and
-            [pg.inner_text(f"#p-hoja-nav button >> nth={k}") for k in range(5)] == ["Tipo", "Medidas", "Perfiles", "Relleno", "Lista"],
-            "hoja: barra con Tipo · Medidas · Perfiles · Relleno · Lista")
+            [pg.inner_text(f"#p-hoja-nav button >> nth={k}") for k in range(5)] == ["Tipo", "Medidas", "Perfiles", "Relleno", "Lista de corte"],
+            "hoja: barra de opciones y acceso a Lista de corte")
     marcados = lambda: [pg.get_attribute(f"#p-hoja-nav button >> nth={k}", "aria-current") for k in range(5)]
-    control(not abierta() and "true" not in marcados() and alto() > 400, f"hoja: empieza cerrada, ningún botón encendido, dibujo grande ({alto():.0f} px)")
-    control(pg.evaluate("document.documentElement.scrollHeight <= innerHeight + 1"), "hoja: la página no se desplaza (todo en una pantalla)")
+    control(not abierta() and "true" not in marcados() and alto() >= 150, f"hoja: empieza cerrada con el dibujo visible ({alto():.0f} px)")
+    control(pg.is_visible("#p-medidas-rapidas #p-ancho") and pg.is_visible("#p-medidas-rapidas #p-alto"),
+            "hoja: medidas editables debajo del dibujo con la hoja cerrada")
     if cap:
         pg.screenshot(path=f"{cap}/h_cerrada.png")
     pg.click(bot("tipo"))
@@ -961,8 +955,8 @@ def hoja_portones(b, base, cap=None):
             "hoja: «Tipo» la abre en el tipo")
     est_b = pg.evaluate("""[...document.querySelectorAll('#p-hoja-nav button')].map((b) => { const c = getComputedStyle(b);
       return [c.opacity, c.backgroundColor, c.borderTopWidth] })""")
-    control(est_b[0][0] == "1" and all(float(e[0]) < 1 for e in est_b[1:]) and all(e[2] != "0px" for e in est_b)
-            and est_b[0][1] != est_b[1][1], f"hoja: botones con marco, el elegido encendido y los demás opacos ({est_b[:2]})")
+    control(all(e[2] != "0px" for e in est_b) and est_b[0][1] != est_b[1][1] and est_b[-1][1] != est_b[1][1],
+            "hoja: botón elegido y botón Lista de corte con estilos propios")
     a0 = alto()
     hoja_y = pg.locator("#p-hoja").bounding_box()["y"]
     caja = pg.locator(".p-elev").bounding_box()
@@ -977,7 +971,7 @@ def hoja_portones(b, base, cap=None):
             "hoja: «Relleno» lleva a los rellenos")
     pg.click(bot("relleno"))
     pg.wait_for_timeout(500)
-    control(not abierta() and alto() > a0 + 150 and "true" not in marcados(), "hoja: tocar otra vez el botón la cierra, el dibujo crece y se apagan")
+    control(not abierta() and alto() > a0 and "true" not in marcados(), "hoja: tocar otra vez el botón la cierra, el dibujo crece y se apagan")
     pg.click(bot("medidas"))
     pg.wait_for_timeout(800)
     control(abierta() and pg.is_visible("#p-ancho") and pg.get_attribute(bot("medidas"), "aria-current") == "true", "hoja: «Medidas» la abre")
@@ -1055,9 +1049,7 @@ def pc(b, base, cap):
     if cap:
         pg.screenshot(path=f"{cap}/p_inicio.png")
     ys = [round(pg.locator(".mod").nth(k).bounding_box()["y"]) for k in range(4)]
-    control(ys[0] == ys[1] and ys[2] == ys[3] and ys[2] > ys[0], "PC: inicio con los módulos de a 2")
-    caja = pg.locator(".ini-portada img").bounding_box()
-    control(caja["height"] <= 301, f"PC: la portada no pasa los 300 px de alto ({caja['height']:.0f})")
+    control(len(set(ys)) == 1, "PC: inicio con los cuatro módulos en una fila")
     control(not errs, f"PC: errores de JS {errs}")
     ctx.close()
     # precio de la PRO (25-nov): 250 Bs en Bolivia, 20 USDT afuera; nombre «optiMAX Taller»
@@ -1250,7 +1242,7 @@ def pro(b, base, cap):
             pg.is_hidden(".campo[data-k=n_panos]"), "horizontales: sin doble ni paños")
     pg.goto(base + "?pro=0")
     pg.wait_for_selector(".inicio")
-    control(pg.is_visible(".btn-pro"), "?pro=0: vuelve la DEMO")
+    control(pg.is_visible("#ini-pro[data-abre-pro]"), "?pro=0: vuelve la DEMO")
     control(not errs, f"PRO: errores de JS {errs}")
     ctx.close()
 
@@ -1323,7 +1315,7 @@ def trabajos(b, base, pcdir, cap=None):
     control(pg.locator(".pieza").count() == 1 and pg.inner_text("#t-nom-actual") == "Sin guardar", "trabajos: nuevo (sin cambios, sin preguntar)")
     pg.click("#migas .volver")
     pg.wait_for_selector(".inicio")
-    control(pg.locator(".ini-pro").count() == 0 and pg.is_hidden(".btn-pro"), "inicio PRO: sin la tira ni «Comprar PRO»")
+    control(pg.is_visible("#ini-pro") and pg.is_hidden(".btn-pro"), "inicio PRO: acceso al estado de PRO")
     control(pg.get_attribute("#ini-trabajos", "data-abre-pro") is None and pg.inner_text("#ini-trabajos .ini-cuenta") == "1",
             "inicio PRO: Mis trabajos con la cantidad guardada")
     pg.click("#ini-trabajos")

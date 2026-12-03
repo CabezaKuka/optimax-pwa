@@ -12,8 +12,32 @@ let abierta = null;
 /** true si hay una vista 3D abierta. */
 export const visorAbierto = () => !!abierta;
 
+/** Alterna el plano y el visor integrado, y actualiza el modelo cuando cambian sus medidas. */
+export function selectorVista({ plano, boton3D, dibujo, destino, abrir }) {
+  let en3D = false, modelo;
+  function elegir(activo) {
+    en3D = activo;
+    plano.setAttribute("aria-pressed", String(!activo));
+    boton3D.setAttribute("aria-pressed", String(activo));
+    dibujo.hidden = activo;
+    destino.hidden = !activo;
+    cerrarVisor();
+    if (activo) abrir({ destino, alCerrar: () => { elegir(false); plano.focus(); } });
+  }
+  plano.addEventListener("click", () => { if (en3D) elegir(false); });
+  boton3D.addEventListener("click", () => { if (!en3D) elegir(true); });
+  return {
+    actualizar(nuevo) {
+      plano.hidden = boton3D.hidden = !nuevo;
+      if (en3D && nuevo !== modelo) elegir(!!nuevo);
+      modelo = nuevo;
+    },
+    volverAlPlano() { if (en3D) elegir(false); },
+  };
+}
+
 /**
- * Abre la vista 3D a pantalla completa.
+ * Abre la vista 3D integrada en destino o a pantalla completa.
  *   armar(T, grupo, basura) → { aviso?: texto, datos?: {clave: texto} }
  *   piso: dibuja el piso debajo (portones; la reja de ventana va en la pared).
  *   margen: mm de aire alrededor de lo dibujado para el encuadre (portones 200; chapa, una parte de la pieza).
@@ -22,35 +46,53 @@ export const visorAbierto = () => !!abierta;
  *   marca: texto de marca de agua sobre la vista (portones en la DEMO: «DEMO», 27-nov); no tapa los toques.
  */
 export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = false, fondo = "#eef1f4", entorno = null,
-  clase = "", pisoTextura = null, marca = "" }) {
+  clase = "", pisoTextura = null, marca = "", destino = null, alCerrar = null }) {
   if (abierta) return;
   const capa = document.createElement("div");
-  capa.className = `p-completa p-3d${clase ? ` ${clase}` : ""}`;
+  capa.className = `p-completa p-3d${destino ? " p-3d-integrado" : ""}${clase ? ` ${clase}` : ""}`;
   capa.innerHTML = `<div class="p-completa-barra">
       <button type="button" class="p-3d-frente">Frente</button><button type="button" class="p-3d-girar">Girar</button>
+      ${destino ? `<button type="button" class="p-3d-ampliar" aria-label="Ampliar la vista 3D" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ""}
       <button type="button" class="p-c-cerrar">Cerrar</button></div>
     <div class="p-3d-lienzo"><p class="nota p-3d-cargando">Cargando la vista 3D…</p></div>
     ${marca ? `<p class="p-3d-marca" aria-hidden="true">${marca}</p>` : ""}
     <p class="p-3d-aviso" hidden></p>
     <p class="p-3d-ayuda">Un dedo gira · dos dedos acercan y mueven</p>`;
-  document.body.append(capa);
-  document.body.classList.add("sin-scroll");
-  const est = { capa, cerrar: null };
+  (destino || document.body).append(capa);
+  let completa = !destino;
+  if (completa) document.body.classList.add("sin-scroll");
+  const est = { cerrar: null };
   abierta = est;
-  const cerrar = () => {
+  const cerrar = (usuario = false) => {
     est.cerrar?.();
     capa.remove();
-    document.body.classList.remove("sin-scroll");
+    if (completa) document.body.classList.remove("sin-scroll");
     abierta = null;
+    if (usuario) alCerrar?.();
   };
-  capa.querySelector(".p-c-cerrar").addEventListener("click", cerrar);
-  capa.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrar(); });
-  capa.querySelector(".p-c-cerrar").focus();
+  est.quitar = cerrar;
+  const ampliar = capa.querySelector(".p-3d-ampliar");
+  function ampliarVista() {
+    completa = !completa;
+    capa.classList.toggle("p-3d-integrado", !completa);
+    document.body.classList.toggle("sin-scroll", completa);
+    ampliar.setAttribute("aria-label", completa ? "Restaurar la vista 3D" : "Ampliar la vista 3D");
+    ampliar.setAttribute("aria-pressed", String(completa));
+  }
+  ampliar?.addEventListener("click", ampliarVista);
+  capa.querySelector(".p-c-cerrar").addEventListener("click", () => cerrar(true));
+  capa.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (destino && completa) ampliarVista();
+    else cerrar(true);
+  });
+  if (completa) capa.querySelector(".p-c-cerrar").focus();
   const lienzo = capa.querySelector(".p-3d-lienzo");
 
   let T;
   try { T = await import("../vendor/three.min.js"); } catch {
-    lienzo.innerHTML = `<p class="error-txt">No se pudo cargar la vista 3D. Abrí la página con internet una vez para que quede guardada.</p>`;
+    if (abierta === est) lienzo.innerHTML = `<p class="error-txt">No se pudo cargar la vista 3D. Abrí la página con internet una vez para que quede guardada.</p>`;
     return;
   }
   if (abierta !== est) return;                            // la cerraron mientras cargaba
@@ -192,5 +234,5 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
 
 /** Cierra la vista 3D abierta (si hay). */
 export function cerrarVisor() {
-  abierta?.capa.querySelector(".p-c-cerrar")?.click();
+  abierta?.quitar();
 }

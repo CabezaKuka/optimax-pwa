@@ -9,10 +9,10 @@ const BORDE = "#1e3a8a";
 const REF = "#f3d19c", BORDE_REF = "#b7791f";
 
 /** Abre la vista 3D de la figura con sus medidas (v ya leídas) y el espesor t. */
-export async function abrir3DChapa(fig, v, t) {
+export async function abrir3DChapa(fig, v, t, visor = {}) {
   const piezas = fig.armado3D(v, t);
   const tam = tamano(piezas) || 100;
-  await abrirVisor({ zArriba: true, margen: tam * 0.04, fondo: "#eef2f8", armar: (T, grupo, basura) => {
+  await abrirVisor({ ...visor, zArriba: true, margen: tam * 0.04, fondo: "#eef2f8", armar: (T, grupo, basura) => {
     const lineas = new T.LineBasicMaterial({ color: BORDE }), lineasRef = new T.LineBasicMaterial({ color: BORDE_REF });
     basura.push(lineas, lineasRef);
     let n = 0, tri = 0;

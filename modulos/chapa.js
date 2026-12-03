@@ -10,6 +10,7 @@ import { ponerContexto, abrirPro } from "../hoja-pro.js";
 import { abrirSalida, cerrarSalida } from "../salida.js";
 import { armarTrabajos } from "../trabajos.js";
 import { abrir3DChapa, cerrar3DChapa } from "./chapa3d.js";
+import { selectorVista } from "./visor3d.js";
 
 const CLAVE_MEMORIA = "optimax-pwa";
 const ESPESOR_DEF = "2";
@@ -38,7 +39,7 @@ function cargarMemoria() {
 }
 
 let raiz, vista, memoria, figs, fig, crudo, espesor, reloj, salida = null, ultimas = null, trabajos = null;
-let limpiar = [];
+let limpiar = [], vistas;
 
 export async function montar(cont) {
   raiz = cont;
@@ -82,7 +83,7 @@ function guardarMemoria() {
 }
 
 const PLANTILLA = `
-<div class="app">
+<div class="app app-chapa">
   <section class="col-form" aria-label="Figura y medidas">
     <div class="figuras">
       <button type="button" class="fig-actual" id="fig-actual" aria-haspopup="dialog">
@@ -91,12 +92,17 @@ const PLANTILLA = `
       </button>
     </div>
     <div class="medidas">
-      <h1 class="titulo-figura" id="titulo-figura"></h1>
+      <h1 class="titulo-figura" id="titulo-figura">Medidas</h1>
       <form id="form" autocomplete="off" novalidate></form>
     </div>
   </section>
 
   <section class="col-vista" aria-label="Plantilla">
+    <div class="visor-chapa">
+      <div class="vista-modos" role="group" aria-label="Vista de la figura">
+        <button type="button" id="z-2d" aria-pressed="true" hidden>Plantilla</button>
+        <button type="button" id="z-3d" aria-pressed="false" hidden>3D</button>
+      </div>
     <div class="plancha">
       <svg id="vista" role="img" aria-label="Desarrollo de la pieza con sus medidas"></svg>
       <div class="error" id="error" role="alert" hidden></div>
@@ -104,17 +110,18 @@ const PLANTILLA = `
         <button type="button" id="z-mas" class="z-fino" aria-label="Acercar">+</button>
         <button type="button" id="z-menos" class="z-fino" aria-label="Alejar">−</button>
         <button type="button" id="z-ajustar" class="z-fino" aria-label="Ver todo">⤢</button>
-        <button type="button" id="z-3d" class="z-ampliar" hidden>3D</button>
         <button type="button" id="z-ampliar" class="z-ampliar">Ampliar</button>
       </div>
       <button type="button" id="z-cerrar" class="z-cerrar">Cerrar</button>
       <p class="unidades">Medidas en mm</p>
     </div>
+      <div class="vista-3d" id="z-visor" hidden></div>
+    </div>
 
     <ul class="chapas" id="chapas" aria-live="polite"></ul>
 
     <div class="acciones">
-      <button type="button" class="btn-bloq" id="btn-imprimir" data-abre-pro="imprimir"><span class="candado" aria-hidden="true"></span>PDF: plano y plantilla <span class="tag">PRO</span></button>
+      <button type="button" class="btn-bloq" id="btn-imprimir" data-abre-pro="imprimir"><span class="candado" aria-hidden="true"></span>Imprimir plantilla <span class="tag">PRO</span></button>
     </div>
 
     <p class="verificar">Verificá todas las medidas antes de cortar o fabricar.</p>
@@ -183,7 +190,6 @@ function figurasProHTML() {
 
 // ------------------------------------------------------------------ formulario
 function armarFormulario() {
-  $("#titulo-figura").textContent = fig.nombre;
   crudo = { ...valoresDefecto(fig), ...(memoria.valores[fig.id] || {}) };
   const form = $("#form");
   form.innerHTML = "";
@@ -241,12 +247,12 @@ function calcular({ ajustar = false } = {}) {
     piezas = fig.generar(v, t);
   } catch (e) {
     ultimas = null;
-    $("#z-3d").hidden = true;
+    vistas.actualizar(null);
     mostrarError(e.message);
     return;
   }
   ultimas = { piezas, t, v };
-  $("#z-3d").hidden = typeof fig.armado3D !== "function";      // las figuras que todavía no tienen su 3D, sin botón
+  vistas.actualizar(typeof fig.armado3D === "function" ? ultimas : null);
   memoria.figura = fig.id;
   memoria.valores[fig.id] = { ...crudo };
   memoria.espesor = espesor;
@@ -317,7 +323,7 @@ function armarImprimir() {
   const b = $("#btn-imprimir");
   b.removeAttribute("data-abre-pro");
   b.classList.replace("btn-bloq", "btn-accion");
-  b.innerHTML = `${ICONO_PDF}PDF: plano y plantilla`;
+  b.innerHTML = `${ICONO_PDF}Imprimir plantilla`;
   b.addEventListener("click", imprimir);
 }
 
@@ -361,7 +367,10 @@ function armarPlancha() {
   $("#z-ajustar").addEventListener("click", () => vista.ajustar());
   vista.alTocar = abrirCompleta;
   $("#z-ampliar").addEventListener("click", abrirCompleta);
-  $("#z-3d").addEventListener("click", () => { if (ultimas && fig.armado3D) abrir3DChapa(fig, ultimas.v, ultimas.t); });
+  vistas = selectorVista({
+    plano: $("#z-2d"), boton3D: $("#z-3d"), dibujo: $(".plancha"), destino: $("#z-visor"),
+    abrir: (visor) => abrir3DChapa(fig, ultimas.v, ultimas.t, visor),
+  });
   $("#z-cerrar").addEventListener("click", () => cerrarCompleta());
   const pop = () => cerrarCompleta(true);
   const esc = (e) => { if (e.key === "Escape") cerrarCompleta(); };

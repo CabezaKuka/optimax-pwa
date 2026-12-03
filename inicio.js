@@ -1,18 +1,16 @@
-// Pantalla de inicio (26-nov, propuesta E de Max): portada (la imagen de optimax.lat/taller) con una línea, tira de la
-// PRO (solo DEMO, abre la compra), «Módulos» en lista (foto de lo que sale, oficio, nombre, descripción y flecha) y
-// «Mis trabajos»: en la PRO, los trabajos guardados de todos los módulos juntos (tocar uno lo abre en su módulo); en la
-// DEMO, la hoja de compra.
+// Inicio del taller: herramientas, trabajos guardados y acceso a PRO.
 import { MODULOS, OFICIOS, moduloPorId } from "./modulos.js";
 import { icono } from "./iconos.js";
-import { esPro } from "./licencia.js";
-import { PRECIO } from "./hoja-pro.js";
+import { esPro, licencia } from "./licencia.js";
 import { trabajosGuardados, pedirAbrir } from "./trabajos.js";
 
 // clase de color por oficio (app.css: .of-chapa, .of-herreria, .of-carpinteria)
 const slug = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const FLECHA = `<svg class="mod-ir" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CASA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 9v12h5v-6h4v6h5V9"/></svg>`;
 const CARPETA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6l2 2h8v11H4Z"/></svg>`;
+const LLAVE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7a5 5 0 0 1-7 4.6l-7.8 8a2.1 2.1 0 1 1-3-3L11 9a5 5 0 0 1 5-6l-2 3 3 3 4-2Z"/></svg>`;
+const NOMBRES = { chapa: "Chapa", guillotina: "Guillotina" };
 const fecha = (iso) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
@@ -24,27 +22,18 @@ export function montar(cont) {
   const ids = mods.filter((m) => m.disponible).map((m) => m.id);
   const guardados = pro ? trabajosGuardados(ids) : [];
   cont.innerHTML = `<div class="inicio">
-    <figure class="ini-portada">
-      <img src="img/inicio/portada.webp" alt="Portón en 3D entre paredes, codo de chapa y plancha con los cortes" width="1000" height="525">
-      <p>Plantillas de chapa, listas de corte y portones en 3D. Medís, cargás y sale.</p>
-    </figure>
-    ${pro ? "" : `<button type="button" class="ini-pro" data-abre-pro="">
-      <span class="ini-pro-txt"><b>Con la PRO:</b> las 12 figuras, la lista de corte de todos los portones, PDF a escala, costos y trabajos guardados.</span>
-      <span class="ini-precio"><b>${PRECIO}</b>pago único</span>
-    </button>`}
-    <div class="ini-tit"><h1>Módulos</h1><span>${mods.length}</span></div>
+    <div class="ini-tit"><h1>Herramientas</h1></div>
     <ul class="mods">
       ${mods.map((m) => m.disponible
-        ? `<li><a class="mod of-${slug(m.oficio)}" href="#${m.id}">${tarjeta(m)}${FLECHA}</a></li>`
+        ? `<li><a class="mod of-${slug(m.oficio)}" href="#${m.id}" aria-label="${m.nombre}">${tarjeta(m)}</a></li>`
         : `<li><div class="mod mod-off of-${slug(m.oficio)}" aria-disabled="true">${tarjeta(m, "Próximamente")}</div></li>`).join("")}
     </ul>
-    <button type="button" class="ini-trabajos${pro ? " con" : ""}" id="ini-trabajos"${pro ? "" : ' data-abre-pro="trabajos"'}>
-      ${CARPETA}
-      <span><b>Mis trabajos</b>${!pro ? "Guardá cada pedido y retomalo cuando quieras."
-        : guardados.length ? "Los que guardaste en este equipo, de todos los módulos."
-        : "Todavía no guardaste trabajos: se guardan desde cada módulo, en «Trabajo»."}</span>
-      ${pro ? (guardados.length ? `<span class="ini-cuenta">${guardados.length}</span>` : "") : `<span class="tag">PRO</span>`}
-    </button>
+    <nav class="taller-nav" aria-label="Navegación principal">
+      <a href="#" aria-current="page">${CASA}<span>Inicio</span></a>
+      <button type="button" id="ini-trabajos" aria-haspopup="dialog"${pro ? "" : ' data-abre-pro="trabajos"'}>
+        ${CARPETA}<span>Trabajos</span>${guardados.length ? `<small>${guardados.length}</small>` : ""}</button>
+      <button type="button" id="ini-pro" aria-haspopup="dialog"${pro ? "" : " data-abre-pro"}>${LLAVE}<span>PRO</span></button>
+    </nav>
   </div>
   <dialog class="hoja-pro hoja-ini-trabajos" id="hoja-ini-trabajos" aria-labelledby="it-tit">
     <form method="dialog" class="hoja">
@@ -52,8 +41,18 @@ export function montar(cont) {
       <h2 id="it-tit">Mis trabajos</h2>
       <ul class="it-lista" id="it-lista"></ul>
     </form>
-  </dialog>`;
-  if (pro) armarHojaTrabajos(cont, ids);
+  </dialog>
+  ${pro ? `<dialog class="hoja-pro" id="hoja-inicio-pro" aria-labelledby="estado-pro-tit">
+    <form method="dialog" class="hoja">
+      <button class="cerrar" value="cerrar" aria-label="Cerrar">×</button>
+      <h2 id="estado-pro-tit">optiMAX Taller PRO</h2>
+      <p>${esc(licencia()?.nombre || "PRO activa en este equipo.")}</p>
+    </form>
+  </dialog>` : ""}`;
+  if (pro) {
+    armarHojaTrabajos(cont, ids);
+    cont.querySelector("#ini-pro").addEventListener("click", () => cont.querySelector("#hoja-inicio-pro").showModal());
+  }
 }
 
 // sin foto (un módulo nuevo), el ícono en el recuadro
@@ -62,7 +61,7 @@ function tarjeta(m, estado = "") {
     ? `<img src="${m.imagen}" alt="" decoding="async">`
     : `<span class="mod-ico">${icono(m.icono)}</span>`;
   return `<span class="mod-img${m.llena ? " llena" : ""}">${foto}</span>
-    <span class="mod-txt"><span class="mod-of">${m.oficio}</span><span class="mod-nom">${m.nombre}</span>` +
+    <span class="mod-txt"><span class="mod-nom">${NOMBRES[m.id] || m.nombre}</span>` +
     `<span class="mod-desc">${m.descripcion}</span>` +
     (estado ? `<span class="pronto">${estado}</span>` : "") + `</span>`;
 }
