@@ -24,17 +24,17 @@
 import { abrirVisor, cerrarVisor } from "./visor3d.js";
 import { texturaLadrillo, texturaAdoquin, enMm, TILE_LADRILLO, TILE_ADOQUIN, COLOR_CEMENTO } from "./texturas3d.js";
 
-// ámbar de herrería (25-nov, Max): marco más oscuro, travesaños en el color del oficio, barrotes y chapa más claros
-const COLOR = { MARCO: "#a65507", TRAVESANO: "#d97706", BARRA: "#f4b54f", CHAPA: "#f7deb0" };
-const BORDE = "#3d2203";
+// Acero grafito, con el marco más oscuro que el relleno.
+const COLOR = { MARCO: "#454849", TRAVESANO: "#555a5d", BARRA: "#686e72", CHAPA: "#858d92" };
+const BORDE = "#313639";
 const REDONDOS = new Set(["tubo_red", "macizo_red"]);
 const MURO_BORDE = "#8f5a45", CEMENTO_BORDE = "#8a867e";
 export const ENTORNOS = ["Nada", "Columnas", "Paredes"];
 export const ENTORNOS_REJA = ["Nada", "Pared"];
 const PANO = 600;                                   // pared alrededor del hueco de la ventana
 const COLUMNA = 300, PARED = 150, LARGO_PARED = 1000, SOBRE = 200, HOLGURA = 20;
-let ultimoEntorno = "Paredes";                      // lo último elegido (mientras la página está abierta); 26-nov: paredes
-let ultimoReja = "Pared";
+let ultimoEntorno = "Nada";                         // lo último elegido (mientras la página está abierta)
+let ultimoReja = "Nada";
 
 /**
  * Cajas de columnas y paredes alrededor del portón (sin three.js). R = resultado (vano, hojas); zAdelante = z de la
@@ -243,7 +243,7 @@ export async function abrir3D(R, perfiles, { espChapa = 1.5, piso = false, pasan
     basura.push(lineas);
     const material = (c) => {
       if (!mats[c]) {
-        mats[c] = new T.MeshStandardMaterial({ color: COLOR[c] || COLOR.BARRA, metalness: 0.1, roughness: 0.6,
+        mats[c] = new T.MeshStandardMaterial({ color: COLOR[c] || COLOR.BARRA, metalness: 0.25, roughness: 0.42,
           polygonOffset: true, polygonOffsetFactor: c === "BARRA" ? 2 : c === "CHAPA" ? 3 : c === "TRAVESANO" ? 1 : 0,
           polygonOffsetUnits: 1 });
         basura.push(mats[c]);

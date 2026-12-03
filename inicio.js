@@ -11,6 +11,7 @@ const CASA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8
 const CARPETA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6l2 2h8v11H4Z"/></svg>`;
 const LLAVE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7a5 5 0 0 1-7 4.6l-7.8 8a2.1 2.1 0 1 1-3-3L11 9a5 5 0 0 1 5-6l-2 3 3 3 4-2Z"/></svg>`;
 const NOMBRES = { chapa: "Chapa", guillotina: "Guillotina" };
+const ARTE_TALLER = new Set(["chapa", "portones", "barras", "guillotina"]);
 const fecha = (iso) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
@@ -57,10 +58,12 @@ export function montar(cont) {
 
 // sin foto (un módulo nuevo), el ícono en el recuadro
 function tarjeta(m, estado = "") {
-  const foto = m.imagen
-    ? `<img src="${m.imagen}" alt="" decoding="async">`
+  const arte = ARTE_TALLER.has(m.id);
+  const imagen = arte ? "img/inicio/taller-materiales.jpg" : m.imagen;
+  const foto = imagen
+    ? `<img src="${imagen}" alt="" decoding="async">`
     : `<span class="mod-ico">${icono(m.icono)}</span>`;
-  return `<span class="mod-img${m.llena ? " llena" : ""}">${foto}</span>
+  return `<span class="mod-img${arte ? ` arte-taller arte-${m.id}` : ""}">${foto}</span>
     <span class="mod-txt"><span class="mod-nom">${NOMBRES[m.id] || m.nombre}</span>` +
     `<span class="mod-desc">${m.descripcion}</span>` +
     (estado ? `<span class="pronto">${estado}</span>` : "") + `</span>`;

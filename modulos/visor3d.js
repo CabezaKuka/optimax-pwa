@@ -51,7 +51,8 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   const capa = document.createElement("div");
   capa.className = `p-completa p-3d${destino ? " p-3d-integrado" : ""}${clase ? ` ${clase}` : ""}`;
   capa.innerHTML = `<div class="p-completa-barra">
-      <button type="button" class="p-3d-frente">Frente</button><button type="button" class="p-3d-girar">Girar</button>
+      <button type="button" class="p-3d-frente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM3 4h2m14 0h2M3 20h2m14 0h2"/></svg>Frente</button>
+      <button type="button" class="p-3d-girar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9a8 8 0 0 0-14-3L4 9m0 0V4m0 5h5m-5 6a8 8 0 0 0 14 3l2-3m0 0v5m0-5h-5"/></svg>Girar</button>
       ${destino ? `<button type="button" class="p-3d-ampliar" aria-label="Ampliar la vista 3D" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ""}
       <button type="button" class="p-c-cerrar">Cerrar</button></div>
@@ -97,7 +98,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   }
   if (abierta !== est) return;                            // la cerraron mientras cargaba
   let ren;
-  try { ren = new T.WebGLRenderer({ antialias: true }); } catch {
+  try { ren = new T.WebGLRenderer({ antialias: true, alpha: !!destino }); } catch {
     // Brave: los escudos (protección de huellas) bloquean WebGL después de un par de aperturas (26-nov, tablet de Max)
     lienzo.innerHTML = navigator.brave
       ? `<p class="error-txt">Brave está bloqueando la vista 3D: tocá el león, al lado de la dirección, apagá los escudos
@@ -111,8 +112,8 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   lienzo.append(ren.domElement);
 
   const escena = new T.Scene();
-  escena.background = new T.Color(fondo);
-  escena.add(new T.HemisphereLight("#ffffff", "#b9a88f", 2.4));
+  if (!destino) escena.background = new T.Color(fondo);
+  escena.add(new T.HemisphereLight("#ffffff", "#bec3c7", 2.4));
   const sol = new T.DirectionalLight("#ffffff", 2.2);
   sol.position.set(0.6, 1, 0.9);
   escena.add(sol);
@@ -142,8 +143,10 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
       .map(([k, g]) => `${k}:${g.userData.textura}`).join(",");
   }
   const elegido = entorno && entorno.opciones.includes(entorno.inicial) ? entorno.inicial : entorno?.opciones[0];
+  let suelo;
   const mostrar = (op) => {
     for (const [k, g] of Object.entries(grupos)) if (g) g.visible = k === op;
+    if (suelo) suelo.visible = op !== "Nada";
     capa.dataset.entorno = op;
   };
   grupo.updateMatrixWorld(true);
@@ -163,7 +166,8 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
     const m = new T.MeshStandardMaterial(tex ? { map: tex.map, color: "#ffffff", roughness: 0.95, metalness: 0 }
       : { color: "#dcd6cb", roughness: 0.95, metalness: 0 });
     basura.push(geo, m);
-    escena.add(new T.Mesh(geo, m));
+    suelo = new T.Mesh(geo, m);
+    escena.add(suelo);
   }
 
   // chapa: la esfera que contiene la caja (media diagonal); portones: como antes (el lado mayor)

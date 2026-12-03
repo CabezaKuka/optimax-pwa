@@ -1001,10 +1001,10 @@ def hoja_portones(b, base, cap=None):
     pg.click(".p-tarjeta[data-v=corredizo]")
     pg.wait_for_timeout(500)
     control(pg.input_value("#p-ancho") == "2500" and pg.input_value("#p-alto") == "2000", "medidas: cambiadas a mano, se quedan")
-    # 3D con paredes por defecto
+    # 3D con el portón aislado por defecto
     pg.click("#p-3d")
     pg.wait_for_selector(".p-3d[data-piezas]", timeout=15000)
-    control(pg.get_attribute(".p-3d", "data-entorno") == "Paredes", "3D: por defecto con paredes")
+    control(pg.get_attribute(".p-3d", "data-entorno") == "Nada", "3D: por defecto con el portón aislado")
     pg.click(".p-3d .p-c-cerrar")
     # a lo ancho (PC) vuelve el formulario | resultado, sin hoja
     pg.set_viewport_size({"width": 1366, "height": 820})

@@ -1,18 +1,16 @@
-// Vista 3D de la pieza de chapa armada (DEMO y PRO; 25-nov, Max: superficie fina, como el 3D de portones).
-// Sale de fig.armado3D(v, t) (geo/arma3d.js): la plantilla vuelta a enrollar. Colores (Max: «no gris»): lo que se
-// corta en tonos del azul de chapa (una pieza de cada tono); lo que no se corta (el caño principal) en ámbar suave.
+// Vista 3D de la pieza armada. Cada pieza lleva un tono de acero distinto; la pieza de referencia es más oscura.
 import { abrirVisor, cerrarVisor } from "./visor3d.js";
 import { malla, tamano } from "../geo/arma3d.js";
 
-const TONOS = ["#3b82f6", "#1d4ed8", "#60a5fa", "#2563eb", "#93c5fd"];
-const BORDE = "#1e3a8a";
-const REF = "#f3d19c", BORDE_REF = "#b7791f";
+const TONOS = ["#a0a6aa", "#8d959a", "#b1b8bc", "#969da2", "#bfc4c7"];
+const BORDE = "#4e565a";
+const REF = "#727b82", BORDE_REF = "#454b50";
 
 /** Abre la vista 3D de la figura con sus medidas (v ya leídas) y el espesor t. */
 export async function abrir3DChapa(fig, v, t, visor = {}) {
   const piezas = fig.armado3D(v, t);
   const tam = tamano(piezas) || 100;
-  await abrirVisor({ ...visor, zArriba: true, margen: tam * 0.04, fondo: "#eef2f8", armar: (T, grupo, basura) => {
+  await abrirVisor({ ...visor, zArriba: true, margen: tam * 0.04, armar: (T, grupo, basura) => {
     const lineas = new T.LineBasicMaterial({ color: BORDE }), lineasRef = new T.LineBasicMaterial({ color: BORDE_REF });
     basura.push(lineas, lineasRef);
     let n = 0, tri = 0;
@@ -24,7 +22,7 @@ export async function abrir3DChapa(fig, v, t, visor = {}) {
       geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
       geo.setIndex(idx);
       geo.computeVertexNormals();
-      const mat = new T.MeshStandardMaterial({ color: ref ? REF : TONOS[n % TONOS.length], metalness: 0.15, roughness: 0.55,
+      const mat = new T.MeshStandardMaterial({ color: ref ? REF : TONOS[n % TONOS.length], metalness: 0.3, roughness: 0.4,
         side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: ref ? 2 : 1, polygonOffsetUnits: 1 });
       const lg = new T.BufferGeometry();
       lg.setAttribute("position", new T.Float32BufferAttribute(bordes.flat(2), 3));
