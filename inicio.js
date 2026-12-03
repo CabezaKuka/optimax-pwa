@@ -10,7 +10,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const CASA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 9v12h5v-6h4v6h5V9"/></svg>`;
 const CARPETA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6l2 2h8v11H4Z"/></svg>`;
 const LLAVE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7a5 5 0 0 1-7 4.6l-7.8 8a2.1 2.1 0 1 1-3-3L11 9a5 5 0 0 1 5-6l-2 3 3 3 4-2Z"/></svg>`;
-const NOMBRES = { chapa: "Chapa", guillotina: "Guillotina" };
+const NOMBRES = { chapa: "Desarrollos", guillotina: "Guillotina" };
 const ARTE_TALLER = new Set(["chapa", "portones", "barras", "guillotina"]);
 const fecha = (iso) => {
   const d = new Date(iso);

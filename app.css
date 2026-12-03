@@ -143,14 +143,16 @@ body.con-instalar { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
    PC), carpintería = verde */
 .of-chapa { --of: #2563eb; --of-suave: #dce7fd; }
 .of-herreria { --of: #c96a05; --of-suave: #fbe9d2; }
-.of-carpinteria { --of: #15803d; --of-suave: #d8f0df; }
+.of-carpinteria,
+body:is(.of-chapa, .of-herreria) #pantalla {
+  --of: #15803d; --of-suave: #d8f0df; --of-texto: #15803d;
+}
 /* foco de los campos con el color del oficio */
 :focus-visible { outline-color: var(--of); }
 
 /* texto y flecha del oficio sobre blanco (el --of de herrería no da contraste con letra chica) */
 .of-chapa { --of-texto: #1d4ed8; }
 .of-herreria { --of-texto: #9a4f04; }
-.of-carpinteria { --of-texto: #15803d; }
 
 .en-inicio .pie { display: none; }               /* el pie (optimax.lat, titular de la PRO) solo en los módulos */
 .mod-off .mod-img { opacity: .5; }
@@ -1005,6 +1007,7 @@ a.mod:active { filter: brightness(.97); }
 .arte-taller:is(.arte-barras, .arte-guillotina) { --arte-y: -100%; }
 .mod-ico svg { width: 36px; height: 36px; }
 .mod-txt { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 10px 12px 12px; }
+a.mod .mod-txt { background: var(--ambar); }
 .mod-nom { font: 700 clamp(17px, 4.6vw, 23px)/1.1 var(--num); }
 .mod-desc { margin-top: 5px; font-size: 14px; color: var(--gris); }
 .taller-nav {
