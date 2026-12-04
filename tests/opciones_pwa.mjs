@@ -78,7 +78,7 @@ ok("frente: el girado tiene a y b cambiados, mismo nombre, mismo kg/m y perímet
 ok("frente: rótulo «· 20 de frente»", g.rotulo === `${R40} · 20 de frente`, g.rotulo);
 ok("frente: normalizar deja «a» o «b»", P.normalizarItem({ frente_marco: "x", frente_trav: "b" }).frente_marco === "a" &&
   P.normalizarItem({ frente_trav: "b" }).frente_trav === "b" && P.ITEM_DEF.frente_relleno === "a");
-ok("frente: fuera de la comparación con la PC", ["frente_marco", "frente_trav", "frente_relleno"].every((k) => P.SOLO_PWA.includes(k)));
+ok("frente: también en la PC (28-nov)", ["frente_marco", "frente_trav", "frente_relleno"].every((k) => !P.SOLO_PWA.includes(k)));
 const fb = { ...base, perfil_marco: R40, perfil_trav: R40 };
 const sinG = calc(fb), conA = calc({ ...fb, frente_marco: "a", frente_trav: "a", frente_relleno: "a" });
 const huella = (c) => JSON.stringify(c.filas.map((f) => [f.perfil.nombre, f.largo, f.corte, f.cant, [...f.usos]])) + JSON.stringify(c.resultados[0].formas);
@@ -155,7 +155,7 @@ ok("hueco: con holgura, ida y vuelta", P.itemParaPC(itH).ancho === 1190 && JSON.
 ok("hueco: un proyecto de la PC (sin datos del hueco) queda igual", JSON.stringify(P.itemDePC(P.normalizarItem(base))) === JSON.stringify(P.normalizarItem(base)));
 ok("hueco: los portones no cambian", JSON.stringify(P.itemParaPC({ ...base, tipo: "batiente_1", sob_lat: 50 })) ===
   JSON.stringify({ ...base, tipo: "batiente_1", sob_lat: 50 }));
-ok("hueco: datos solo de la PWA", ["sob_lat", "sob_arr", "sob_abj", "holg_hueco"].every((k) => P.SOLO_PWA.includes(k)));
+ok("hueco: también en la PC (28-nov)", ["sob_lat", "sob_arr", "sob_abj", "holg_hueco"].every((k) => !P.SOLO_PWA.includes(k)));
 ok("DEMO: el tope es sobre la reja (1400 + 2 × 60 no entra)", !P.demoPermite(P.normalizarItem({ ...base, ancho: 1400, sob_lat: 60 })) &&
   P.demoPermite(P.normalizarItem({ ...base, ancho: 1400, sob_lat: 50 })));
 // 3D: pared alrededor del hueco
