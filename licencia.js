@@ -272,6 +272,17 @@ export async function pedirCompra(metodo) {
   return d;
 }
 
+/** Precios vigentes que publica el bot ({bs: "200 Bs", usdt: "20 USDT"}) o null sin conexión / respuesta rara. */
+export async function preciosDelBot() {
+  try {
+    const d = await alBot("/pwa/precios");
+    const ok = (t) => typeof t === "string" && /^[\d.,]{1,9} ?(Bs|USDT)$/.test(t);
+    return ok(d.bs) && ok(d.usdt) ? { bs: d.bs, usdt: d.usdt } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** ¿El bot ofrece pagar con tarjeta / Google Pay (Polar)? → {precio: "20 USD"} o null (apagado, sin conexión o error). */
 export async function tarjetaDisponible() {
   try {
