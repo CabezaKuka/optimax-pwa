@@ -1190,3 +1190,34 @@ img { -webkit-user-drag: none; user-drag: none; }
 @media (prefers-reduced-motion: reduce) {
   :is(button:not(:disabled), summary, a.mod, a[class*="btn"], label[class]):active { scale: none; }
 }
+
+/* ------------------------------------------------------------ transición entre pantallas (View Transitions, 9-dic)
+   La cabecera y el pie quedan quietos; el contenido entra deslizando desde la derecha y, al volver, sale hacia ella. */
+.cabecera { view-transition-name: cabecera; }
+#pantalla { view-transition-name: pantalla; }
+::view-transition-group(cabecera), ::view-transition-group(pantalla) { animation-duration: .24s; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(cabecera), ::view-transition-new(cabecera) { animation-duration: .2s; }
+::view-transition-old(pantalla), ::view-transition-new(pantalla) {
+  animation-duration: .24s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); mix-blend-mode: normal;
+}
+html[data-nav="adelante"]::view-transition-old(pantalla) { animation-name: nav-sale-izq; }
+html[data-nav="adelante"]::view-transition-new(pantalla) { animation-name: nav-entra-der; }
+html[data-nav="atras"]::view-transition-old(pantalla) { animation-name: nav-sale-der; z-index: 2; }
+html[data-nav="atras"]::view-transition-new(pantalla) { animation-name: nav-entra-izq; }
+@keyframes nav-entra-der { from { transform: translateX(100%); } }
+@keyframes nav-sale-izq { to { transform: translateX(-28%); opacity: .35; } }
+@keyframes nav-sale-der { to { transform: translateX(100%); } }
+@keyframes nav-entra-izq { from { transform: translateX(-28%); opacity: .35; } }
+
+/* ------------------------------------------------------------ hojas: manija para cerrar arrastrando hacia abajo (celular) */
+.manija { display: none; }
+@media (max-width: 599px) {
+  .hoja > .manija {
+    display: block; position: absolute; z-index: 2; top: 0; left: 0; right: 56px; height: 30px; touch-action: none;
+  }
+  .hoja > .manija::before {
+    content: ""; position: absolute; top: 8px; left: calc(50% + 28px); width: 40px; height: 5px; margin-left: -20px;
+    border-radius: 3px; background: #c9c7c1;
+  }
+}

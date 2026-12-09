@@ -6,6 +6,7 @@ import { armarHojaPro, ponerContexto, abrirActivar, seguirCompra } from "./hoja-
 import { esPro, DESARROLLO, iniciar, licencia, avisoLicencia, revalidar } from "./licencia.js";
 import { armarInstalar } from "./instalar.js";
 import { abrirPedido } from "./trabajos.js";
+import { armarHojas } from "./hoja-gesto.js";
 
 const $ = (s) => document.querySelector(s);
 const pantalla = $("#pantalla");
@@ -19,6 +20,9 @@ function ponerOficio(m) {
   if (m) document.body.classList.add(`of-${slug(m.oficio)}`);
 }
 
+let vinoDelInicio = false;
+let navMarca = 0;               // la transición más nueva es la que limpia la dirección       // el módulo abierto se abrió desde el inicio (hay una entrada anterior de la app para volver)
+
 async function ir() {
   const id = decodeURIComponent(location.hash.slice(1));
   const m = moduloPorId(id);
@@ -27,6 +31,22 @@ async function ir() {
     history.replaceState(null, "", location.pathname + location.search);   // módulo que no hay (o todavía no)
   }
   if (actual?.id === destino) return;                     // ya está (p. ej. vuelta de la pantalla completa)
+  vinoDelInicio = destino !== "inicio" && actual?.id === "inicio";
+  // pantalla nueva con deslizamiento (View Transitions); sin soporte o con «menos movimiento», se cambia directo
+  if (actual && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const el = document.documentElement;
+    const marca = ++navMarca;
+    el.dataset.nav = destino === "inicio" ? "atras" : "adelante";
+    const t = document.startViewTransition(() => cambiar(destino, m));
+    t.ready.catch(() => {});                              // «saltada» por una navegación más nueva: no es un error
+    try { await t.finished; } catch { /* se cortó por otra navegación: nada */ }
+    if (marca === navMarca) delete el.dataset.nav;
+    return;
+  }
+  await cambiar(destino, m);
+}
+
+async function cambiar(destino, m) {
   const mio = ++turno;
   actual?.mod.desmontar?.();
   actual = null;
@@ -89,6 +109,17 @@ if (esPro()) {
 armarHojaPro();
 if (!esPro()) seguirCompra();                   // compra en curso: la hoja sigue esperando la confirmación del pago
 armarInstalar();
+armarHojas();
 armarServiceWorker();
+// «← Inicio» y el logo: si el módulo se abrió desde el inicio, es el «atrás» del sistema (no suma entradas, así el
+// «atrás» del celular no vuelve al módulo); si se entró directo (anuncio, atajo), reemplaza la entrada por el inicio
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a.volver, a.logo-enlace");
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  if (actual?.id === "inicio") return;
+  if (vinoDelInicio && history.length > 1) history.back();
+  else { history.replaceState(null, "", location.pathname + location.search); ir(); }
+});
 addEventListener("hashchange", ir);
 ir();

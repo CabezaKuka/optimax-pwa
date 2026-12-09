@@ -162,6 +162,34 @@ def celular(b, base, cap):
     control(pg.evaluate("fetch('img/icono-maskable-512.png').then((r) => r.status)") == 200 and
             pg.evaluate("fetch('sw.js').then((r) => r.text()).then((t) => t.includes('icono-maskable-512.png'))"),
             "sw: el ícono maskable está en la caché")
+    # «←» vuelve de verdad (9-dic): sin sumar entradas al historial; la transición lleva dirección
+    pg.evaluate("window.__vt = []; const o = document.startViewTransition.bind(document);"
+                "document.startViewTransition = (f) => { window.__vt.push(document.documentElement.dataset.nav); return o(f); }")
+    pg.click("a.mod[href='#barras']")
+    pg.wait_for_selector("#piezas")
+    pg.wait_for_timeout(400)
+    largo = pg.evaluate("history.length")
+    pg.click("#migas .volver")
+    pg.wait_for_selector(".inicio")
+    pg.wait_for_timeout(400)
+    control(pg.evaluate("history.length") == largo and not pg.url.endswith("#barras"),
+            "«←»: vuelve al inicio sin sumar entradas al historial")
+    control([x for x in pg.evaluate("window.__vt") if x] == ["adelante", "atras"],
+            "transición: adelante al abrir un módulo, atrás al volver")
+    # hoja con manija: arrastrar hacia abajo la cierra; un arrastre corto no
+    pg.click(".btn-pro")
+    pg.wait_for_selector("#hoja-pro[open]")
+    pg.wait_for_timeout(400)
+    mb = pg.locator("#hoja-pro .manija").bounding_box()
+    mx, my = mb["x"] + mb["width"] / 2, mb["y"] + 10
+    pg.mouse.move(mx, my); pg.mouse.down(); pg.mouse.move(mx, my + 40); pg.mouse.up()
+    pg.wait_for_timeout(400)
+    control(pg.evaluate("document.querySelector('#hoja-pro').open") and
+            pg.evaluate("document.querySelector('#hoja-pro .hoja').style.transform") == "",
+            "hoja: un arrastre corto la deja abierta")
+    pg.mouse.move(mx, my); pg.mouse.down(); pg.mouse.move(mx, my + 60); pg.mouse.move(mx, my + 170); pg.mouse.up()
+    pg.wait_for_timeout(500)
+    control(not pg.evaluate("document.querySelector('#hoja-pro').open"), "hoja: arrastrar la manija hacia abajo la cierra")
     if cap:
         pg.screenshot(path=f"{cap}/c_inicio.png", full_page=True)
     pg.click("a.mod[href='#chapa']")
@@ -1051,6 +1079,9 @@ def hoja_portones(b, base, cap=None):
     # títulos sin repetir y «Trabajos» en el renglón de Inicio
     for mod, sel_ in (("portones", "#p-dibujo svg"), ("barras", "#piezas"), ("guillotina", "#piezas")):
         pg.goto(base + "?pro=1#" + mod)
+        # con la transición, un instante queda el DOM del módulo anterior (barras y guillotina comparten #piezas)
+        pg.wait_for_function("(n) => document.querySelector('#migas-mod')?.textContent === n",
+                             arg={"portones": "Rejas y portones", "barras": "Barras y tubos", "guillotina": "Guillotina y melamina"}[mod])
         pg.wait_for_selector(sel_)
         tit = pg.locator(".titulo-figura")
         cab = pg.locator("#migas .trabajo-barra")
