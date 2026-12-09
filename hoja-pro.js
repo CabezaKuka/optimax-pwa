@@ -7,11 +7,12 @@
 // mensaje para el bot y, cuando llega desde el número que compró, este equipo queda activado (licencia.js).
 import { pedirIngreso, consultarIngreso, pedirCompra, pedirCompraTarjeta, tarjetaDisponible, guardarCompra, consultarCompra, compraPendiente, olvidarCompra } from "./licencia.js";
 import { METODOS } from "./pago-config.js";
+import { PRECIO_BS, PRECIO_USDT } from "./precios.js";
 
 const WHATSAPP = "59177626675";
-// Precio de la PRO (25-nov, Max): 250 Bs en Bolivia, 20 USDT afuera (Bolivia = zona horaria, como optimax.lat)
+// Precio de la PRO: se edita en precios.js (Bolivia = zona horaria, como optimax.lat)
 const EN_BOLIVIA = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone === "America/La_Paz"; } catch { return false; } })();
-export const PRECIO = EN_BOLIVIA ? "250 Bs" : "20 USDT";
+export const PRECIO = EN_BOLIVIA ? PRECIO_BS : PRECIO_USDT;
 const CADA_MS_COMPRA = 4000;             // consulta al bot mientras espera que confirmen el pago
 // formas de pago con datos (sin dirección no se muestra); en Bolivia primero el QR, afuera al final
 let PAGOS = (() => {
@@ -153,7 +154,7 @@ async function ofrecerTarjeta() {
   const tarjeta = {
     id: "tarjeta", icono: "tarjeta", titulo: "Tarjeta o Google Pay", sub: "Visa, Mastercard · desde cualquier país",
     precio: t.precio, tarjeta: true, marcas: ["Visa", "Mastercard", "Google Pay"],
-    logos: ["img/pago/logo-visa.png", "img/pago/logo-mastercard.png", "img/pago/logo-googlepay.png"],
+    logos: ["img/pago/visa-logo.png", "img/pago/logo-mastercard.png", "img/pago/logo-googlepay.png"],
   };
   const i = EN_BOLIVIA ? Math.min(1, PAGOS.length) : 0;
   const elegido = $h("#pro-metodos input:checked")?.value;

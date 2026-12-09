@@ -7,13 +7,13 @@
 // transparente) que baja Max de la página de marca de cada empresa y deja en img/pago/ (ej. "img/pago/binance.svg");
 // si hay logos se muestran en lugar del texto. No agregar un logo sin tener el archivo: se vería roto.
 // «miniatura»: imagen propia chica en la tarjeta (el QR del cobro).
-export const PRECIO_BS = "250 Bs";
-export const PRECIO_USDT = "20 USDT";
+import { PRECIO_BS, PRECIO_USDT } from "./precios.js";   // los precios se editan en precios.js
+export { PRECIO_BS, PRECIO_USDT };
 
 export const METODOS = [
   {
     id: "qr", icono: "qr", titulo: "QR bancario", sub: "Todos los bancos de Bolivia", precio: PRECIO_BS,
-    qr: "img/pago/qr-bnb.jpg", archivo: "optimax-taller-pro-qr-250bs.jpg", bolivia: true,
+    qr: "img/pago/qr-bnb.jpg", archivo: "optimax-taller-pro-qr-200bs.jpg", bolivia: true,
     miniatura: "img/pago/qr-bnb.jpg", marcas: ["QR"], logos: [],
   },
   {
