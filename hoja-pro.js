@@ -125,13 +125,21 @@ function enlacesWa(whatsapp, texto) {
   };
 }
 
+/** Etiquetas de texto de la tarjeta del método; si el método trae «logos» (archivos en img/pago/) se muestran esos. */
+function marcas(m) {
+  const l = (m.logos || []).map((u) => `<img class="metodo-logo" src="${esc(u)}" alt="" height="18" loading="lazy">`).join("");
+  const t = l ? "" : (m.marcas || []).map((x) => `<i class="metodo-chip">${esc(x)}</i>`).join("");
+  return l || t ? `<span class="metodo-marcas">${l}${t}</span>` : "";
+}
+
 function pintarMetodos(elegido) {
   const sel = PAGOS.some((m) => m.id === elegido) ? elegido : PAGOS[0]?.id;
   $h("#pro-metodos").innerHTML = PAGOS.map((m) => `
     <label class="metodo">
       <input type="radio" name="pro-metodo" value="${m.id}"${m.id === sel ? " checked" : ""}>
       ${icono(m.icono)}
-      <span class="metodo-txt"><b>${esc(m.titulo)}</b><span>${esc(m.sub)}</span></span>
+      <span class="metodo-txt"><b>${esc(m.titulo)}</b><span>${esc(m.sub)}</span>${marcas(m)}</span>
+      ${m.miniatura ? `<img class="metodo-mini" src="${esc(m.miniatura)}" alt="" width="44" height="44" loading="lazy">` : ""}
       <span class="metodo-marca" aria-hidden="true"></span>
     </label>`).join("");
   $h("#pro-precio").textContent = metodoElegido().precio;
@@ -144,7 +152,7 @@ async function ofrecerTarjeta() {
   if (!t || PAGOS.some((m) => m.id === "tarjeta") || !$h("#pro-paso-pagar").hidden) return;
   const tarjeta = {
     id: "tarjeta", icono: "tarjeta", titulo: "Tarjeta o Google Pay", sub: "Visa, Mastercard · desde cualquier país",
-    precio: t.precio, tarjeta: true,
+    precio: t.precio, tarjeta: true, marcas: ["Visa", "Mastercard", "Google Pay"], logos: [],
   };
   const i = EN_BOLIVIA ? Math.min(1, PAGOS.length) : 0;
   const elegido = $h("#pro-metodos input:checked")?.value;
