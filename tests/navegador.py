@@ -1311,6 +1311,64 @@ def pro(b, base, cap):
 
 
 # ------------------------------------------------------------------ trabajos (PRO) e ida y vuelta con la PC
+def tarjeta(b, base):
+    """Compra con tarjeta / Google Pay (Polar): solo aparece si el bot la habilita; el bot se simula con page.route."""
+    cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type",
+            "access-control-allow-methods": "GET, POST, OPTIONS"}
+    for habilitada in (False, True):
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                            timezone_id="America/Argentina/Buenos_Aires")
+        pg = ctx.new_page()
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pedidos = []
+
+        def bot(ruta, *_, habilitada=habilitada, pedidos=pedidos):
+            if ruta.request.method == "OPTIONS":
+                return ruta.fulfill(status=204, headers=cors)
+            url = ruta.request.url
+            pedidos.append(url.split("/pwa/")[1])
+            if url.endswith("/pwa/polar/disponible"):
+                cuerpo = {"disponible": True, "precio": "20 USD"} if habilitada else {"disponible": False}
+            elif url.endswith("/pwa/polar/checkout"):
+                cuerpo = {"orden": "OM-1001", "token": "ABCD-EFGH-IJKL",
+                          "checkout_url": "https://polar.sh/checkout/polar_c_prueba"}
+            elif url.endswith("/pwa/polar/estado"):
+                cuerpo = {"estado": "esperando", "orden": "OM-1001"}
+            else:
+                cuerpo = {"error": "no simulado"}
+            ruta.fulfill(status=200, headers=cors, content_type="application/json", body=json.dumps(cuerpo))
+
+        pg.route("**/pwa/**", bot)
+        pg.goto(base + "#chapa")
+        pg.wait_for_selector("#chapas li")
+        pg.click(".ini-pro-tira [data-abre-pro]") if pg.is_visible(".ini-pro-tira [data-abre-pro]") else pg.click(".btn-pro")
+        pg.wait_for_selector("#hoja-pro[open]")
+        pg.wait_for_timeout(500)
+        hay = pg.locator("#pro-metodos input[value=tarjeta]").count()
+        control(hay == (1 if habilitada else 0), f"tarjeta: {'aparece' if habilitada else 'no aparece'} si el bot la {'habilita' if habilitada else 'apaga'}")
+        if habilitada:
+            pg.locator("#pro-metodos label", has=pg.locator("input[value=tarjeta]")).click()
+            control(pg.inner_text("#pro-precio") == "20 USD", "tarjeta: el precio sale del bot")
+            pg.click("#pro-ver-pago")
+            pg.wait_for_function("document.querySelector('#pro-ya-pague').getAttribute('aria-disabled') === 'false'")
+            control(pg.get_attribute("#pro-ya-pague", "href") == "https://polar.sh/checkout/polar_c_prueba",
+                    "tarjeta: el botón lleva a la página de Polar")
+            control("tarjeta" in pg.inner_text("#pro-ya-pague").lower(), "tarjeta: el botón dice «Pagar con tarjeta»")
+            pg.evaluate("document.querySelector('#pro-ya-pague').removeAttribute('target'); "
+                        "document.querySelector('#pro-ya-pague').addEventListener('click', e => e.preventDefault())")
+            pg.click("#pro-ya-pague")
+            pg.wait_for_selector("#pro-paso-espera:not([hidden])")
+            pg.wait_for_timeout(300)
+            control(pg.is_visible("#pro-c-pagar") and pg.is_hidden("#pro-c-reenviar"),
+                    "tarjeta: la espera ofrece reabrir el pago y no muestra WhatsApp")
+            control("polar/estado" in " ".join(pedidos), "tarjeta: consulta el estado en /pwa/polar/estado")
+            control(pg.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => /compra/i.test(k)))).metodo") == "tarjeta",
+                    "tarjeta: la orden queda guardada con método tarjeta")
+        control(not errs, f"tarjeta: sin errores de JS {errs[:1]}")
+        ctx.close()
+
+
 def py_pc(pcdir, codigo):
     """Corre código Python con el programa de la PC (cwd = repo nesting-cnc). Devuelve la salida (o '' si falló)."""
     r = subprocess.run([sys.executable, "-c", codigo], cwd=pcdir, env={**os.environ, "OPTIMAX_IDIOMA": "es"},
@@ -1726,6 +1784,7 @@ def main():
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(executable_path=a.chrome, args=["--no-sandbox"])
+            tarjeta(b, base)
             celular(b, base, a.capturas)
             instalar(b, base, a.capturas)
             portones_arriba(b, base)
