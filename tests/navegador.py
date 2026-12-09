@@ -141,6 +141,27 @@ def celular(b, base, cap):
     pg.keyboard.press("Escape")
     control("Escaleras" not in pg.inner_text(".inicio"), "inicio: Escaleras no aparece")
     control(pg.is_hidden("#migas"), "inicio: sin «← Inicio»")
+    # sensación de app (9-dic): sin resaltado, sin rebote, sin selección de la interfaz; los campos siguen editables
+    control(pg.evaluate("getComputedStyle(document.documentElement).webkitTapHighlightColor") == "rgba(0, 0, 0, 0)" and
+            pg.evaluate("getComputedStyle(document.body).overscrollBehaviorY") == "none" and
+            pg.evaluate("getComputedStyle(document.documentElement).touchAction") == "manipulation",
+            "app: sin resaltado al tocar, sin rebote, sin zoom con doble toque")
+    control(pg.evaluate("['.btn-pro', 'a.mod'].every((q) => getComputedStyle(document.querySelector(q)).userSelect === 'none')"),
+            "app: botones y tarjetas sin selección de texto")
+    if pg.evaluate("matchMedia('(pointer: coarse)').matches"):
+        caja_m = pg.locator("a.mod").first.bounding_box()
+        pg.mouse.move(caja_m["x"] + 20, caja_m["y"] + 20)
+        pg.mouse.down()
+        control(pg.evaluate("getComputedStyle(document.querySelector('a.mod')).scale") == "0.97", "app: la tarjeta responde al apretar")
+        pg.mouse.move(5, 5)
+        pg.mouse.up()
+    man = pg.evaluate("fetch('manifest.webmanifest').then((r) => r.json())")
+    control(any(i.get("purpose") == "maskable" for i in man["icons"]) and
+            [x["url"] for x in man["shortcuts"]] == ["./#chapa", "./#portones", "./#barras", "./#guillotina"],
+            "manifest: ícono maskable y atajos de las 4 herramientas")
+    control(pg.evaluate("fetch('img/icono-maskable-512.png').then((r) => r.status)") == 200 and
+            pg.evaluate("fetch('sw.js').then((r) => r.text()).then((t) => t.includes('icono-maskable-512.png'))"),
+            "sw: el ícono maskable está en la caché")
     if cap:
         pg.screenshot(path=f"{cap}/c_inicio.png", full_page=True)
     pg.click("a.mod[href='#chapa']")
@@ -149,6 +170,7 @@ def celular(b, base, cap):
     control(pg.is_visible(".pie") and pg.is_visible(".marca-taller"), "chapa: con el pie y la cabecera")
     control(pg.is_visible("#migas"), "chapa: «← Inicio» visible")
     control(pg.inner_text("#fig-nom") == "T de caño", "chapa: figura por defecto")
+    control(pg.evaluate("getComputedStyle(document.querySelector('#form input')).userSelect") == "text", "app: los campos siguen seleccionables")
     if cap:
         pg.screenshot(path=f"{cap}/c_chapa.png")
     # grilla de figuras

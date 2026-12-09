@@ -1164,3 +1164,29 @@ a.mod .mod-desc { color: #3d3318; }          /* sobre el ámbar */
   .visor-chapa .plancha.completa { position: fixed; top: 0; border-radius: 0; }
   .visor-chapa .vista-3d { height: min(66vh, 640px); }
 }
+
+/* ------------------------------------------------------------ sensación de app (9-dic)
+   Sin lo que delata a una página web: resaltado gris al tocar, selección de la interfaz con el toque largo, rebote /
+   recarga al jalar, zoom con doble toque y botones que no responden al apretar. Los campos y los textos que se copian
+   (datos de pago, lista de corte) siguen seleccionables. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;                 /* sin rebote ni «jalar para recargar» (instalada) */
+  touch-action: manipulation;                  /* sin demora ni zoom con doble toque; el pellizco anda */
+}
+body { overscroll-behavior-y: none; -webkit-touch-callout: none; }
+:is(button, summary, a, .cabecera, .migas, .vista-modos, .p-hoja-nav, .plancha, .p-dibujo, .candado, .tag, .pronto) {
+  -webkit-user-select: none; user-select: none;
+}
+:is(input, textarea, select, [contenteditable], .pro-msj, .pago-dato b, .it-lista, .t-lista) {
+  -webkit-user-select: text; user-select: text;
+}
+.pro-msj, .pago-dato b { -webkit-user-select: all; user-select: all; }
+img { -webkit-user-drag: none; user-drag: none; }
+@media (pointer: coarse) {
+  /* respuesta inmediata al apretar (con «scale», que no pisa los transform de cada botón) */
+  :is(button:not(:disabled), summary, a.mod, a[class*="btn"], label[class]):active { scale: .97; filter: brightness(.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button:not(:disabled), summary, a.mod, a[class*="btn"], label[class]):active { scale: none; }
+}

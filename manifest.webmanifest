@@ -13,6 +13,17 @@
     { "src": "https://app.optimax.lat/img/store-icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
     { "src": "https://app.optimax.lat/img/store-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "https://app.optimax.lat/img/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "https://app.optimax.lat/img/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "https://app.optimax.lat/img/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "https://app.optimax.lat/img/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Desarrollos de chapa", "short_name": "Chapa", "description": "Plantillas de T, codos, conos y más", "url": "./#chapa",
+      "icons": [{ "src": "https://app.optimax.lat/img/icono-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Rejas y portones", "short_name": "Portones", "description": "Lista de corte, barras y peso", "url": "./#portones",
+      "icons": [{ "src": "https://app.optimax.lat/img/icono-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Barras y tubos", "short_name": "Barras", "description": "Aprovechá mejor cada barra", "url": "./#barras",
+      "icons": [{ "src": "https://app.optimax.lat/img/icono-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Guillotina y melamina", "short_name": "Guillotina", "description": "Cortes de tableros, en orden", "url": "./#guillotina",
+      "icons": [{ "src": "https://app.optimax.lat/img/icono-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }
