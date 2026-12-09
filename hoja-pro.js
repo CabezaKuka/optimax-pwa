@@ -5,7 +5,7 @@
 // el bot le avisa al dueño → cuando confirma, este equipo queda activado solo (licencia.js). Sin hablar con nadie.
 // Abajo, «Ya compré: activar» → «Entrar con WhatsApp»: el bot da un código de un solo uso, se abre WhatsApp con el
 // mensaje para el bot y, cuando llega desde el número que compró, este equipo queda activado (licencia.js).
-import { pedirIngreso, consultarIngreso, pedirCompra, guardarCompra, consultarCompra, compraPendiente, olvidarCompra } from "./licencia.js";
+import { pedirIngreso, consultarIngreso, pedirCompra, pedirCompraTarjeta, tarjetaDisponible, guardarCompra, consultarCompra, compraPendiente, olvidarCompra } from "./licencia.js";
 import { METODOS } from "./pago-config.js";
 
 const WHATSAPP = "59177626675";
@@ -14,7 +14,7 @@ const EN_BOLIVIA = (() => { try { return Intl.DateTimeFormat().resolvedOptions()
 export const PRECIO = EN_BOLIVIA ? "250 Bs" : "20 USDT";
 const CADA_MS_COMPRA = 4000;             // consulta al bot mientras espera que confirmen el pago
 // formas de pago con datos (sin dirección no se muestra); en Bolivia primero el QR, afuera al final
-const PAGOS = (() => {
+let PAGOS = (() => {
   const v = METODOS.filter((m) => m.qr || m.payId || m.direccion);
   return EN_BOLIVIA ? v : [...v.filter((m) => !m.bolivia), ...v.filter((m) => m.bolivia)];
 })();
@@ -99,6 +99,7 @@ export function armarHojaPro() {
 // ------------------------------------------------------------------ compra
 const ICONOS_PAGO = {
   qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 6h1v1H6zM17 6h1v1h-1zM6 17h1v1H6zM14 14h3v3h-3zM18 18h3v3h-3zM14 19h2v2h-2zM19 14h2v2h-2z" fill="currentColor"/>',
+  tarjeta: '<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M7 15h4" fill="none" stroke="currentColor" stroke-width="2"/>',
   billetera: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11v3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 12h5v4h-5a2 2 0 0 1 0-4Z" fill="none" stroke="currentColor" stroke-width="2"/>',
   moneda: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M12 8v9M8.5 11.5c1 .6 2.2.9 3.5.9s2.5-.3 3.5-.9" fill="none" stroke="currentColor" stroke-width="2"/>',
 };
@@ -124,17 +125,37 @@ function enlacesWa(whatsapp, texto) {
   };
 }
 
-function armarCompra() {
-  $h("#pro-metodos").innerHTML = PAGOS.map((m, i) => `
+function pintarMetodos(elegido) {
+  const sel = PAGOS.some((m) => m.id === elegido) ? elegido : PAGOS[0]?.id;
+  $h("#pro-metodos").innerHTML = PAGOS.map((m) => `
     <label class="metodo">
-      <input type="radio" name="pro-metodo" value="${m.id}"${i === 0 ? " checked" : ""}>
+      <input type="radio" name="pro-metodo" value="${m.id}"${m.id === sel ? " checked" : ""}>
       ${icono(m.icono)}
       <span class="metodo-txt"><b>${esc(m.titulo)}</b><span>${esc(m.sub)}</span></span>
       <span class="metodo-marca" aria-hidden="true"></span>
     </label>`).join("");
-  const ponerPrecio = () => { $h("#pro-precio").textContent = metodoElegido().precio; };
-  ponerPrecio();
-  $h("#pro-metodos").addEventListener("change", ponerPrecio);
+  $h("#pro-precio").textContent = metodoElegido().precio;
+}
+
+/** Si el bot tiene habilitado el pago con tarjeta / Google Pay (Polar), suma esa forma de pago: primera afuera de
+ *  Bolivia, después del QR en Bolivia. Sin conexión o apagado: no aparece. */
+async function ofrecerTarjeta() {
+  const t = await tarjetaDisponible();
+  if (!t || PAGOS.some((m) => m.id === "tarjeta") || !$h("#pro-paso-pagar").hidden) return;
+  const tarjeta = {
+    id: "tarjeta", icono: "tarjeta", titulo: "Tarjeta o Google Pay", sub: "Visa, Mastercard · desde cualquier país",
+    precio: t.precio, tarjeta: true,
+  };
+  const i = EN_BOLIVIA ? Math.min(1, PAGOS.length) : 0;
+  const elegido = $h("#pro-metodos input:checked")?.value;
+  PAGOS = [...PAGOS.slice(0, i), tarjeta, ...PAGOS.slice(i)];
+  pintarMetodos(elegido);
+}
+
+function armarCompra() {
+  pintarMetodos();
+  $h("#pro-metodos").addEventListener("change", () => { $h("#pro-precio").textContent = metodoElegido().precio; });
+  ofrecerTarjeta();
   $h("#pro-ver-pago").addEventListener("click", () => {
     const m = metodoElegido();
     mostrarPago(m);
@@ -180,11 +201,15 @@ async function prepararCompra(m) {
   a.setAttribute("aria-disabled", "true");
   a.href = "#";
   $h("#pro-pagar-error").hidden = true;
+  a.textContent = m.tarjeta ? "Pagar con tarjeta o Google Pay" : "Ya pagué: avisar por WhatsApp";
+  $h("#pro-ya-nota").textContent = m.tarjeta
+    ? "Se abre la página segura de Polar. Al terminar, volvé a esta app: la PRO se activa sola."
+    : "Se abre WhatsApp con el aviso listo: mandalo (y, si querés, la foto del comprobante) desde el número con el que vas a usar la PRO.";
   try {
-    const d = await pedirCompra(m.id);
+    const d = m.tarjeta ? await pedirCompraTarjeta() : await pedirCompra(m.id);
     if (n !== pidiendo) return;                        // cambió de forma de pago mientras tanto
     ordenVista = d;
-    a.href = enlacesWa(d.whatsapp, d.texto).waMe;
+    a.href = m.tarjeta ? d.checkout_url : enlacesWa(d.whatsapp, d.texto).waMe;
     a.setAttribute("aria-disabled", "false");
   } catch (e) {
     if (n !== pidiendo) return;
@@ -199,7 +224,10 @@ function mostrarPago(m) {
   const copiar = (t) => `<button type="button" class="btn-sec btn-chico" data-copiar="${esc(t)}">Copiar</button>`;
   const guardarQr = m.qr ? `<a class="btn-sec btn-chico pago-guardar" href="${m.qr}" download="${m.archivo}">Guardar QR</a>` : "";
   let h = `<p class="compra-tit">${esc(m.titulo)} · <b>${esc(m.precio)}</b></p>`;
-  if (m.id === "qr") {
+  if (m.tarjeta) {
+    h += `<p class="nota">Pagás en la página segura de Polar con tarjeta de crédito o débito, o con Google Pay. No hace falta
+      WhatsApp ni cuenta: la licencia queda a nombre del email que pongas allá y se activa sola en este equipo.</p>`;
+  } else if (m.id === "qr") {
     h += `<img class="pago-qr pago-qr-banco" src="${m.qr}" alt="QR de pago de ${esc(m.precio)}" width="640" height="1027">
       <p class="nota">Escanealo desde la app de tu banco. Si pagás desde este mismo celular: <b>Guardar QR</b> y en la app
       del banco elegí «pagar con QR» → «subir imagen».</p>${guardarQr}`;
@@ -226,13 +254,17 @@ function pasoCompra(cual) {
   const m = PAGOS.find((x) => x.id === c.metodo);
   if (m) $h("#pro-precio").textContent = m.precio;
   $h("#pro-orden").textContent = `Orden ${c.orden}${m ? ` · ${m.titulo}` : ""}`;
-  const w = enlacesWa(c.whatsapp, c.texto);
-  $h("#pro-c-wa").href = w.waMe;
-  $h("#pro-c-business").href = w.business;
-  $h("#pro-c-business").hidden = !ANDROID;
-  $h("#pro-c-bot").textContent = numeroVisible(c.whatsapp);
-  $h("#pro-c-msj").textContent = c.texto;
-  mostrarEspera("esperando");
+  if (c.metodo === "tarjeta") {
+    $h("#pro-c-pagar").href = c.url || "#";
+  } else {
+    const w = enlacesWa(c.whatsapp, c.texto);
+    $h("#pro-c-wa").href = w.waMe;
+    $h("#pro-c-business").href = w.business;
+    $h("#pro-c-business").hidden = !ANDROID;
+    $h("#pro-c-bot").textContent = numeroVisible(c.whatsapp);
+    $h("#pro-c-msj").textContent = c.texto;
+  }
+  mostrarEspera("esperando", c.metodo);
   for (const k of ["error", "ok"]) $h(`#pro-c-${k}`).hidden = true;
   $h("#pro-c-listo").hidden = true;
   $h("#pro-c-otra").hidden = false;
@@ -242,12 +274,16 @@ function pasoCompra(cual) {
 }
 
 /** esperando: todavía no llegó el aviso por WhatsApp · pendiente: llegó, falta que confirmen el pago */
-function mostrarEspera(estado) {
+function mostrarEspera(estado, metodo) {
+  const tarjeta = metodo === "tarjeta";
   $h("#pro-c-espera").hidden = false;
-  $h("#pro-c-espera").textContent = estado === "pendiente"
+  $h("#pro-c-espera").textContent = tarjeta
+    ? "Esperando tu pago con tarjeta o Google Pay. Cuando se confirme, la PRO se activa sola en este equipo: podés cerrar la app y volver después."
+    : estado === "pendiente"
     ? "✓ Recibimos tu aviso. Estamos confirmando el pago: cuando entre, la PRO se activa sola en este equipo. Podés cerrar la app y volver después."
     : "Mandá el aviso que se abrió en WhatsApp (y, si querés, la foto del comprobante) y volvé acá. Esperando tu aviso…";
-  $h("#pro-c-reenviar").hidden = estado === "pendiente";
+  $h("#pro-c-reenviar").hidden = tarjeta || estado === "pendiente";
+  $h("#pro-c-pagar").hidden = !tarjeta;
 }
 
 function pararCompra() {
@@ -260,11 +296,12 @@ async function consultarPago() {
   if (!c || consultandoPago) return;
   consultandoPago = true;
   try {
-    const r = await consultarCompra(c.token);
-    if (r.estado === "esperando" || r.estado === "pendiente") { mostrarEspera(r.estado); return; }
+    const r = await consultarCompra(c.token, c.metodo);
+    if (r.estado === "esperando" || r.estado === "pendiente") { mostrarEspera(r.estado, c.metodo); return; }
     pararCompra();
     $h("#pro-c-espera").hidden = true;
     $h("#pro-c-reenviar").hidden = true;
+    $h("#pro-c-pagar").hidden = true;
     if (r.estado === "aprobada") {
       $h("#pro-c-ok").textContent = `✓ Pago confirmado: optiMAX PRO quedó activada en este equipo (${r.orden}). Desde ahora anda también sin internet.`;
       $h("#pro-c-ok").hidden = false;
@@ -273,7 +310,9 @@ async function consultarPago() {
       return;
     }
     const msj = {
-      rechazada: `No encontramos el pago de la orden ${c.orden}. Si ya pagaste, mandá el comprobante por WhatsApp al mismo chat donde avisaste.`,
+      rechazada: c.metodo === "tarjeta"
+        ? `El pago con tarjeta de la orden ${c.orden} no se completó. Podés intentar de nuevo; si te cobraron, escribinos por WhatsApp.`
+        : `No encontramos el pago de la orden ${c.orden}. Si ya pagaste, mandá el comprobante por WhatsApp al mismo chat donde avisaste.`,
       sin_licencia: `La compra de la orden ${c.orden} fue dada de baja. Escribinos por WhatsApp.`,
       desconocida: `No encontramos la orden ${c.orden}. Si ya pagaste, escribinos por WhatsApp con el comprobante.`,
     }[r.estado] || `No se pudo confirmar la orden ${c.orden}.`;
