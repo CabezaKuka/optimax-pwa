@@ -1125,6 +1125,8 @@ a.mod .mod-desc { color: #3d3318; }          /* sobre el ámbar */
     grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 41px auto; padding-inline: 12px;
   }
   .p-hoja-nav button { opacity: 1; }
+  /* pestañas sin elegir: verde suave con marco oscuro (se veían muy discretas); la elegida pasa a negro (9-dic, Max) */
+  .p-hoja-nav button:not([data-sec="lista"]) { background: #dcf1e2; border-color: var(--grafito); color: var(--tinta); }
   .p-hoja-nav button:not([data-sec="lista"])[aria-current="true"] {
     background: var(--grafito); color: #fff; border-color: var(--grafito); box-shadow: none;
   }
