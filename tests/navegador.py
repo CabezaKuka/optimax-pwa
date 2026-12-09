@@ -1348,9 +1348,14 @@ def tarjeta(b, base):
         hay = pg.locator("#pro-metodos input[value=tarjeta]").count()
         control(hay == (1 if habilitada else 0), f"tarjeta: {'aparece' if habilitada else 'no aparece'} si el bot la {'habilita' if habilitada else 'apaga'}")
         if habilitada:
-            pg.locator("#pro-metodos label", has=pg.locator("input[value=tarjeta]")).click()
+            pg.locator("#pro-metodos label", has=pg.locator("input[value=tarjeta]")).click()  # un toque abre los datos
+            pg.wait_for_selector("#pro-paso-pagar:not([hidden])")
             control(pg.inner_text("#pro-precio") == "20 USD", "tarjeta: el precio sale del bot")
-            pg.click("#pro-ver-pago")
+            control(pg.is_visible("#pro-cambiar"), "pago: «Cambiar forma de pago» está a la vista")
+            pg.click("#pro-cambiar")
+            control(pg.is_visible("#pro-metodos"), "pago: «Cambiar forma de pago» vuelve a la lista")
+            pg.locator("#pro-metodos label", has=pg.locator("input[value=tarjeta]")).click()
+            pg.wait_for_selector("#pro-paso-pagar:not([hidden])")
             pg.wait_for_function("document.querySelector('#pro-ya-pague').getAttribute('aria-disabled') === 'false'")
             control(pg.get_attribute("#pro-ya-pague", "href") == "https://polar.sh/checkout/polar_c_prueba",
                     "tarjeta: el botón lleva a la página de Polar")

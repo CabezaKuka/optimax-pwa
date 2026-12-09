@@ -848,6 +848,7 @@ a.btn-comprar { display: flex; align-items: center; justify-content: center; tex
 a.btn-comprar[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 #pro-c-reenviar { margin: 4px 0 10px; }
 .compra-volver { display: block; margin: 12px auto 0; color: var(--gris); font-weight: 600; text-decoration: none; min-height: 40px; }
+.compra-atras { display: block; width: 100%; margin: 0 0 12px; }
 .pago { text-align: center; }
 .hoja .pago .compra-tit { margin-top: 0; }
 .pago .nota { text-align: left; }
