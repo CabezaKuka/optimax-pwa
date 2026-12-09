@@ -192,11 +192,19 @@ function armarCompra() {
   bajarPrecios();
   $h("#pro-metodos").addEventListener("change", () => { $h("#pro-precio").textContent = metodoElegido().precio; });
   ofrecerTarjeta();
-  $h("#pro-ver-pago").addEventListener("click", () => {
+  // Un toque en la forma de pago abre sus datos (antes: elegir y apretar «Ver datos de pago»). detail > 0 = toque o clic;
+  // con teclado las flechas solo cambian la selección y Enter la abre.
+  const irAPagar = () => {
     const m = metodoElegido();
     mostrarPago(m);
     pasoCompra("pagar");
     prepararCompra(m);
+  };
+  $h("#pro-metodos").addEventListener("click", (e) => {
+    if (e.target.matches("input") && e.detail > 0) irAPagar();
+  });
+  $h("#pro-metodos").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); irAPagar(); }
   });
   $h("#pro-cambiar").addEventListener("click", () => pasoCompra("elegir"));
   $h("#pro-pago").addEventListener("click", async (e) => {

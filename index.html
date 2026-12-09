@@ -66,19 +66,18 @@
         </div>
         <!-- 1. forma de pago -->
         <div id="pro-paso-elegir">
-          <p class="compra-tit" id="pro-metodos-tit">Elegí cómo pagar</p>
+          <p class="compra-tit" id="pro-metodos-tit">Tocá cómo querés pagar</p>
           <div class="metodos" id="pro-metodos" role="radiogroup" aria-labelledby="pro-metodos-tit"></div>
-          <button type="button" class="btn-comprar" id="pro-ver-pago">Ver datos de pago</button>
           <p class="nota nota-marcas">Visa, Mastercard, Google Pay, Binance, TRON y USDT son marcas registradas de sus respectivos titulares. Se nombran solo para indicar los medios de pago aceptados.</p>
         </div>
         <!-- 2. datos para pagar; «Ya pagué» abre WhatsApp con el aviso para el bot (el número sale de ahí) -->
         <div id="pro-paso-pagar" hidden>
+          <button type="button" class="btn-sec compra-atras" id="pro-cambiar">← Cambiar forma de pago</button>
           <div class="pago" id="pro-pago"></div>
           <a class="btn-comprar" id="pro-ya-pague" href="#" target="_blank" rel="noopener" aria-disabled="true">Ya pagué: avisar por WhatsApp</a>
           <p class="nota" id="pro-ya-nota">Se abre WhatsApp con el aviso listo: mandalo (y, si querés, la foto del comprobante) desde el número
             con el que vas a usar la PRO.</p>
           <p class="error-txt" id="pro-pagar-error" role="alert" hidden></p>
-          <button type="button" class="enlace compra-volver" id="pro-cambiar">← Cambiar forma de pago</button>
         </div>
         <!-- 3. esperando el aviso por WhatsApp y que confirmen el pago -->
         <div id="pro-paso-espera" hidden>
