@@ -121,7 +121,17 @@ def celular(b, base, cap):
     control(pg.evaluate("document.querySelector('.logo').naturalWidth > 0"), "inicio: logo real")
     control(pg.is_visible(".marca-taller") and pg.inner_text(".marca-taller") == "TALLER", "cabecera: etiqueta TALLER")
     control(pg.is_hidden(".pie"), "inicio: sin el pie")
-    pg.click("#ini-pro")
+    control(pg.locator(".taller-nav").count() == 0, "inicio: ya no hay barra inferior (la navegación va en la cabecera)")
+    control(pg.is_visible(".cab-acc #ini-trabajos") and pg.is_visible(".cab-acc .btn-pro"),
+            "inicio: «Trabajos» y PRO en la cabecera, como dentro de los módulos")
+    control(pg.is_visible(".mod-corta") and pg.is_hidden(".mod-largo") and
+            all(pg.locator(".mod-corta").nth(k).inner_text().strip() for k in range(4)),
+            "inicio (celular): cada herramienta dice qué hace")
+    control(pg.is_visible(".ini-pro-tira") and "PRO" in pg.inner_text(".ini-pro-tira"), "inicio DEMO: tira «Gratis / Con la PRO»")
+    pg.click(".ini-pro-tira [data-abre-pro]")
+    pg.wait_for_selector("#hoja-pro[open]")
+    pg.keyboard.press("Escape")
+    pg.click(".btn-pro")
     pg.wait_for_selector("#hoja-pro[open]")
     control(True, "inicio DEMO: PRO abre la compra")
     pg.keyboard.press("Escape")
@@ -131,6 +141,55 @@ def celular(b, base, cap):
     pg.keyboard.press("Escape")
     control("Escaleras" not in pg.inner_text(".inicio"), "inicio: Escaleras no aparece")
     control(pg.is_hidden("#migas"), "inicio: sin «← Inicio»")
+    # sensación de app (9-dic): sin resaltado, sin rebote, sin selección de la interfaz; los campos siguen editables
+    control(pg.evaluate("getComputedStyle(document.documentElement).webkitTapHighlightColor") == "rgba(0, 0, 0, 0)" and
+            pg.evaluate("getComputedStyle(document.body).overscrollBehaviorY") == "none" and
+            pg.evaluate("getComputedStyle(document.documentElement).touchAction") == "manipulation",
+            "app: sin resaltado al tocar, sin rebote, sin zoom con doble toque")
+    control(pg.evaluate("['.btn-pro', 'a.mod'].every((q) => getComputedStyle(document.querySelector(q)).userSelect === 'none')"),
+            "app: botones y tarjetas sin selección de texto")
+    if pg.evaluate("matchMedia('(pointer: coarse)').matches"):
+        caja_m = pg.locator("a.mod").first.bounding_box()
+        pg.mouse.move(caja_m["x"] + 20, caja_m["y"] + 20)
+        pg.mouse.down()
+        control(pg.evaluate("getComputedStyle(document.querySelector('a.mod')).scale") == "0.97", "app: la tarjeta responde al apretar")
+        pg.mouse.move(5, 5)
+        pg.mouse.up()
+    man = pg.evaluate("fetch('manifest.webmanifest').then((r) => r.json())")
+    control(any(i.get("purpose") == "maskable" for i in man["icons"]) and
+            [x["url"] for x in man["shortcuts"]] == ["./#chapa", "./#portones", "./#barras", "./#guillotina"],
+            "manifest: ícono maskable y atajos de las 4 herramientas")
+    control(pg.evaluate("fetch('img/icono-maskable-512.png').then((r) => r.status)") == 200 and
+            pg.evaluate("fetch('sw.js').then((r) => r.text()).then((t) => t.includes('icono-maskable-512.png'))"),
+            "sw: el ícono maskable está en la caché")
+    # «←» vuelve de verdad (9-dic): sin sumar entradas al historial; la transición lleva dirección
+    pg.evaluate("window.__vt = []; const o = document.startViewTransition.bind(document);"
+                "document.startViewTransition = (f) => { window.__vt.push(document.documentElement.dataset.nav); return o(f); }")
+    pg.click("a.mod[href='#barras']")
+    pg.wait_for_selector("#piezas")
+    pg.wait_for_timeout(400)
+    largo = pg.evaluate("history.length")
+    pg.click("#migas .volver")
+    pg.wait_for_selector(".inicio")
+    pg.wait_for_timeout(400)
+    control(pg.evaluate("history.length") == largo and not pg.url.endswith("#barras"),
+            "«←»: vuelve al inicio sin sumar entradas al historial")
+    control([x for x in pg.evaluate("window.__vt") if x] == ["adelante", "atras"],
+            "transición: adelante al abrir un módulo, atrás al volver")
+    # hoja con manija: arrastrar hacia abajo la cierra; un arrastre corto no
+    pg.click(".btn-pro")
+    pg.wait_for_selector("#hoja-pro[open]")
+    pg.wait_for_timeout(400)
+    mb = pg.locator("#hoja-pro .manija").bounding_box()
+    mx, my = mb["x"] + mb["width"] / 2, mb["y"] + 10
+    pg.mouse.move(mx, my); pg.mouse.down(); pg.mouse.move(mx, my + 40); pg.mouse.up()
+    pg.wait_for_timeout(400)
+    control(pg.evaluate("document.querySelector('#hoja-pro').open") and
+            pg.evaluate("document.querySelector('#hoja-pro .hoja').style.transform") == "",
+            "hoja: un arrastre corto la deja abierta")
+    pg.mouse.move(mx, my); pg.mouse.down(); pg.mouse.move(mx, my + 60); pg.mouse.move(mx, my + 170); pg.mouse.up()
+    pg.wait_for_timeout(500)
+    control(not pg.evaluate("document.querySelector('#hoja-pro').open"), "hoja: arrastrar la manija hacia abajo la cierra")
     if cap:
         pg.screenshot(path=f"{cap}/c_inicio.png", full_page=True)
     pg.click("a.mod[href='#chapa']")
@@ -139,6 +198,7 @@ def celular(b, base, cap):
     control(pg.is_visible(".pie") and pg.is_visible(".marca-taller"), "chapa: con el pie y la cabecera")
     control(pg.is_visible("#migas"), "chapa: «← Inicio» visible")
     control(pg.inner_text("#fig-nom") == "T de caño", "chapa: figura por defecto")
+    control(pg.evaluate("getComputedStyle(document.querySelector('#form input')).userSelect") == "text", "app: los campos siguen seleccionables")
     if cap:
         pg.screenshot(path=f"{cap}/c_chapa.png")
     # grilla de figuras
@@ -753,12 +813,12 @@ def instalar(b, base, cap):
     pg.wait_for_timeout(400)                              # termina la animación de entrada
     caja_t = pg.locator("#instalar").bounding_box()
     control(pg.evaluate("getComputedStyle(document.querySelector('#instalar')).position") == "fixed" and
-            caja_t["y"] + caja_t["height"] <= pg.locator(".taller-nav").bounding_box()["y"], f"instalar: el cartel flota encima de la barra ({caja_t})")
+            caja_t["y"] + caja_t["height"] <= pg.evaluate("innerHeight"), f"instalar: el cartel flota abajo, dentro de la pantalla ({caja_t})")
     pg.mouse.wheel(0, 3000)
     pg.wait_for_timeout(300)
-    ult = pg.locator("#ini-trabajos").bounding_box()
-    control(ult["y"] >= pg.locator("#instalar").bounding_box()["y"] + caja_t["height"],
-            "instalar: el cartel deja accesible «Trabajos»")
+    ult = pg.locator(".ini-pro-tira").bounding_box()
+    control(ult["y"] + ult["height"] <= pg.locator("#instalar").bounding_box()["y"],
+            "instalar: el cartel deja accesible el final del inicio")
     if cap:
         pg.screenshot(path=f"{cap}/i_cartel.png")
     pg.click("#instalar-ok")
@@ -774,8 +834,8 @@ def instalar(b, base, cap):
     control(pg.is_hidden("#instalar") and pg.is_visible("#btn-instalar"), "instalar: cerrado, no vuelve al cambiar de pantalla")
     cab = pg.locator(".cabecera").bounding_box()
     bi = pg.locator("#btn-instalar").bounding_box()
-    control(bi["x"] + bi["width"] <= cab["width"] and pg.is_visible("#ini-pro"),
-            "instalar: ícono dentro de la cabecera, PRO en la barra inferior")
+    control(bi["x"] + bi["width"] <= cab["width"] and pg.is_visible(".btn-pro") and pg.is_visible("#ini-trabajos"),
+            "instalar: ícono, Trabajos y PRO dentro de la cabecera")
     if cap:
         pg.screenshot(path=f"{cap}/i_cabecera.png")
     pg.click("#btn-instalar")
@@ -1001,10 +1061,10 @@ def hoja_portones(b, base, cap=None):
     pg.click(".p-tarjeta[data-v=corredizo]")
     pg.wait_for_timeout(500)
     control(pg.input_value("#p-ancho") == "2500" and pg.input_value("#p-alto") == "2000", "medidas: cambiadas a mano, se quedan")
-    # 3D con el portón aislado por defecto
+    # 3D con paredes por defecto (9-dic, Max)
     pg.click("#p-3d")
     pg.wait_for_selector(".p-3d[data-piezas]", timeout=15000)
-    control(pg.get_attribute(".p-3d", "data-entorno") == "Nada", "3D: por defecto con el portón aislado")
+    control(pg.get_attribute(".p-3d", "data-entorno") == "Paredes", "3D: por defecto con paredes")
     pg.click(".p-3d .p-c-cerrar")
     # a lo ancho (PC) vuelve el formulario | resultado, sin hoja
     pg.set_viewport_size({"width": 1366, "height": 820})
@@ -1019,6 +1079,9 @@ def hoja_portones(b, base, cap=None):
     # títulos sin repetir y «Trabajos» en el renglón de Inicio
     for mod, sel_ in (("portones", "#p-dibujo svg"), ("barras", "#piezas"), ("guillotina", "#piezas")):
         pg.goto(base + "?pro=1#" + mod)
+        # con la transición, un instante queda el DOM del módulo anterior (barras y guillotina comparten #piezas)
+        pg.wait_for_function("(n) => document.querySelector('#migas-mod')?.textContent === n",
+                             arg={"portones": "Rejas y portones", "barras": "Barras y tubos", "guillotina": "Guillotina y melamina"}[mod])
         pg.wait_for_selector(sel_)
         tit = pg.locator(".titulo-figura")
         cab = pg.locator("#migas .trabajo-barra")
@@ -1242,7 +1305,7 @@ def pro(b, base, cap):
             pg.is_hidden(".campo[data-k=n_panos]"), "horizontales: sin doble ni paños")
     pg.goto(base + "?pro=0")
     pg.wait_for_selector(".inicio")
-    control(pg.is_visible("#ini-pro[data-abre-pro]"), "?pro=0: vuelve la DEMO")
+    control(pg.is_visible(".btn-pro[data-abre-pro]"), "?pro=0: vuelve la DEMO")
     control(not errs, f"PRO: errores de JS {errs}")
     ctx.close()
 
@@ -1315,8 +1378,8 @@ def trabajos(b, base, pcdir, cap=None):
     control(pg.locator(".pieza").count() == 1 and pg.inner_text("#t-nom-actual") == "Sin guardar", "trabajos: nuevo (sin cambios, sin preguntar)")
     pg.click("#migas .volver")
     pg.wait_for_selector(".inicio")
-    control(pg.is_visible("#ini-pro") and pg.is_hidden(".btn-pro"), "inicio PRO: acceso al estado de PRO")
-    control(pg.get_attribute("#ini-trabajos", "data-abre-pro") is None and pg.inner_text("#ini-trabajos .ini-cuenta") == "1",
+    control(pg.is_visible(".ini-pro-activa") and pg.is_hidden(".btn-pro"), "inicio PRO: se ve «PRO activa»")
+    control(pg.get_attribute("#ini-trabajos", "data-abre-pro") is None and pg.inner_text("#ini-trabajos .t-cuenta") == "1",
             "inicio PRO: Mis trabajos con la cantidad guardada")
     pg.click("#ini-trabajos")
     pg.wait_for_selector("#hoja-ini-trabajos[open]")
