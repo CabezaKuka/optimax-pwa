@@ -13,7 +13,7 @@ export { PRECIO_BS, PRECIO_USDT };
 export const METODOS = [
   {
     id: "qr", icono: "qr", titulo: "QR bancario", sub: "Todos los bancos de Bolivia", precio: PRECIO_BS,
-    qr: "img/pago/qr-bnb.jpg", archivo: "optimax-taller-pro-qr-250bs.jpg", bolivia: true,
+    qr: "img/pago/qr-bnb.jpg", archivo: "optimax-taller-pro-qr-200bs.jpg", bolivia: true,
     miniatura: "img/pago/qr-bnb.jpg", marcas: ["QR"], logos: [],
   },
   {
