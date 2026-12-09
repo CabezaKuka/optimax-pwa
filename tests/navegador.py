@@ -1369,6 +1369,51 @@ def tarjeta(b, base):
         ctx.close()
 
 
+def precios_bot(b, base):
+    """El precio sale del bot (/pwa/precios); sin bot, el último guardado o el de precios.js."""
+    cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type",
+            "access-control-allow-methods": "GET, POST, OPTIONS"}
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, timezone_id="America/La_Paz")
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    estado = {"bot": True}
+
+    def bot(ruta, *_):
+        if ruta.request.method == "OPTIONS":
+            return ruta.fulfill(status=204, headers=cors)
+        if not estado["bot"] or not ruta.request.url.endswith("/pwa/precios"):
+            return ruta.abort()
+        ruta.fulfill(status=200, headers=cors, content_type="application/json",
+                     body=json.dumps({"bs": "180 Bs", "usdt": "18 USDT"}))
+
+    pg.route("**/pwa/**", bot)
+    pg.goto(base + "#chapa")
+    pg.wait_for_selector("#chapas li")
+    pg.click(".btn-pro")
+    pg.wait_for_selector("#hoja-pro[open]")
+    pg.wait_for_function("document.querySelector('#pro-precio').textContent === '180 Bs'", timeout=4000)
+    control(pg.inner_text("#pro-precio") == "180 Bs", "precios: el precio en Bs sale del bot")
+    pg.click("#pro-metodos label:has(input[value=trc20])")
+    control(pg.inner_text("#pro-precio") == "18 USDT", "precios: el precio en USDT sale del bot")
+    estado["bot"] = False
+    pg.reload()
+    pg.wait_for_selector("#chapas li")
+    pg.click(".btn-pro")
+    pg.wait_for_selector("#hoja-pro[open]")
+    pg.wait_for_timeout(500)
+    control(pg.inner_text("#pro-precio") == "180 Bs", "precios: sin bot queda el último precio guardado")
+    pg.evaluate("localStorage.clear()")
+    pg.reload()
+    pg.wait_for_selector("#chapas li")
+    pg.click(".btn-pro")
+    pg.wait_for_selector("#hoja-pro[open]")
+    pg.wait_for_timeout(500)
+    control(pg.inner_text("#pro-precio") == "200 Bs", "precios: sin bot ni guardado, el de precios.js")
+    control(not errs, f"precios: sin errores de JS {errs[:1]}")
+    ctx.close()
+
+
 def py_pc(pcdir, codigo):
     """Corre código Python con el programa de la PC (cwd = repo nesting-cnc). Devuelve la salida (o '' si falló)."""
     r = subprocess.run([sys.executable, "-c", codigo], cwd=pcdir, env={**os.environ, "OPTIMAX_IDIOMA": "es"},
@@ -1785,6 +1830,7 @@ def main():
         with sync_playwright() as p:
             b = p.chromium.launch(executable_path=a.chrome, args=["--no-sandbox"])
             tarjeta(b, base)
+            precios_bot(b, base)
             celular(b, base, a.capturas)
             instalar(b, base, a.capturas)
             portones_arriba(b, base)

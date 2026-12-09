@@ -5,14 +5,17 @@
 // el bot le avisa al dueño → cuando confirma, este equipo queda activado solo (licencia.js). Sin hablar con nadie.
 // Abajo, «Ya compré: activar» → «Entrar con WhatsApp»: el bot da un código de un solo uso, se abre WhatsApp con el
 // mensaje para el bot y, cuando llega desde el número que compró, este equipo queda activado (licencia.js).
-import { pedirIngreso, consultarIngreso, pedirCompra, pedirCompraTarjeta, tarjetaDisponible, guardarCompra, consultarCompra, compraPendiente, olvidarCompra } from "./licencia.js";
+import { pedirIngreso, consultarIngreso, pedirCompra, pedirCompraTarjeta, tarjetaDisponible, preciosDelBot, guardarCompra, consultarCompra, compraPendiente, olvidarCompra } from "./licencia.js";
 import { METODOS } from "./pago-config.js";
 import { PRECIO_BS, PRECIO_USDT } from "./precios.js";
 
 const WHATSAPP = "59177626675";
 // Precio de la PRO: se edita en precios.js (Bolivia = zona horaria, como optimax.lat)
 const EN_BOLIVIA = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone === "America/La_Paz"; } catch { return false; } })();
-export const PRECIO = EN_BOLIVIA ? PRECIO_BS : PRECIO_USDT;
+// Precio que se muestra. Fuente: el bot (Railway); sin conexión, el último que se bajó, y si nunca, precios.js.
+const CLAVE_PRECIOS = "optimax-precios";
+export let PRECIO = EN_BOLIVIA ? PRECIO_BS : PRECIO_USDT;
+const leerPrecios = () => { try { return JSON.parse(localStorage.getItem(CLAVE_PRECIOS) || "null"); } catch { return null; } };
 const CADA_MS_COMPRA = 4000;             // consulta al bot mientras espera que confirmen el pago
 // formas de pago con datos (sin dirección no se muestra); en Bolivia primero el QR, afuera al final
 let PAGOS = (() => {
@@ -133,6 +136,26 @@ function marcas(m) {
   return l || t ? `<span class="metodo-marcas">${l}${t}</span>` : "";
 }
 
+/** Pone los precios del bot en los métodos y en lo que ya está a la vista. */
+function aplicarPrecios(p) {
+  if (!p) return;
+  PRECIO = EN_BOLIVIA ? p.bs : p.usdt;
+  for (const m of PAGOS) {
+    if (m.id === "qr") m.precio = p.bs;
+    else if (["binance", "bep20", "trc20"].includes(m.id)) m.precio = p.usdt;
+  }
+  if ($h("#pro-metodos").children.length && $h("#pro-paso-pagar").hidden && $h("#pro-paso-espera").hidden) {
+    pintarMetodos($h("#pro-metodos input:checked")?.value);
+  }
+}
+
+async function bajarPrecios() {
+  const p = await preciosDelBot();
+  if (!p) return;
+  try { localStorage.setItem(CLAVE_PRECIOS, JSON.stringify(p)); } catch { /* sin almacenamiento: queda para esta sesión */ }
+  aplicarPrecios(p);
+}
+
 function pintarMetodos(elegido) {
   const sel = PAGOS.some((m) => m.id === elegido) ? elegido : PAGOS[0]?.id;
   $h("#pro-metodos").innerHTML = PAGOS.map((m) => `
@@ -163,7 +186,10 @@ async function ofrecerTarjeta() {
 }
 
 function armarCompra() {
+  const guardados = leerPrecios();
+  if (guardados?.bs && guardados?.usdt) aplicarPrecios(guardados);
   pintarMetodos();
+  bajarPrecios();
   $h("#pro-metodos").addEventListener("change", () => { $h("#pro-precio").textContent = metodoElegido().precio; });
   ofrecerTarjeta();
   $h("#pro-ver-pago").addEventListener("click", () => {
