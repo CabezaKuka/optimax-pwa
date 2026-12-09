@@ -76,6 +76,7 @@ button { cursor: pointer; }
 }
 .btn-instalar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 374px) { .logo { height: 22px; } .btn-pro { padding-inline: 11px; } }
+@media (max-width: 359px) { .marca-taller { display: none; } }
 
 /* cartel flotante de instalar (instalar.js): aparece al abrir la app, se cierra con la × hasta la próxima vez */
 .instalar {
@@ -883,10 +884,10 @@ a.btn-comprar[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 /* en el renglón de «← Inicio»: compacta, a la derecha (el nombre del trabajo se recorta con «…») */
 .migas .trabajo-barra { margin: 0 0 0 auto; min-width: 0; flex: 0 1 auto; }
 .migas .volver { flex: none; }
-.migas .trabajo-btn { min-height: 40px; padding: 0 10px 0 8px; gap: 6px; border-left-width: 1px; max-width: 46vw; }
-.migas .trabajo-btn .t-ico, .migas .trabajo-btn .t-ico svg { width: 22px; height: 22px; }
+:is(.migas, .cab-acc) .trabajo-btn { min-height: 40px; padding: 0 10px 0 8px; gap: 6px; border-left-width: 1px; max-width: 46vw; }
+:is(.migas, .cab-acc) .trabajo-btn .t-ico, :is(.migas, .cab-acc) .trabajo-btn .t-ico svg { width: 22px; height: 22px; }
 .migas .t-rot { display: none; }
-.migas .t-nom { font-size: 14px; font-weight: 600; }
+:is(.migas, .cab-acc) .t-nom { font-size: 14px; font-weight: 600; }
 .migas-mod { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trabajo-btn {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 12px;
@@ -957,7 +958,6 @@ a.btn-comprar[aria-disabled="true"] { opacity: .5; pointer-events: none; }
   --grafito: #242729;
   --ambar: #ffbc38;
   --ambar-hover: #ffc754;
-  --barra-inicio: 66px;
   --barra-portones: 104px;
   --reticula: radial-gradient(circle, #9da2a972 .7px, transparent .85px) 0 0 / 16px 16px;
 }
@@ -971,14 +971,19 @@ a.btn-comprar[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 .cab-acc { gap: 5px; }
 .cabecera .btn-pro { min-height: 44px; background: var(--ambar); color: var(--tinta); }
 .cabecera .btn-pro:hover { background: var(--ambar-hover); }
-.cabecera .btn-instalar, .migas .volver, .migas .trabajo-btn {
+.cabecera .btn-instalar, .migas .volver, :is(.migas, .cab-acc) .trabajo-btn {
   min-height: 44px; border: 1px solid #55595c; border-radius: 8px; color: #fff; background: #33373a;
 }
 .migas { flex: 1; min-width: 0; gap: 8px; padding: 0; }
 .migas .volver { display: grid; place-items: center; width: 44px; padding: 0; margin: 0; }
 .migas .volver svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
 .migas-mod { color: #fff; font: 700 clamp(17px, 4.5vw, 22px)/1.05 var(--num); white-space: normal; }
-.migas .trabajo-btn .t-ico { color: var(--ambar); }
+:is(.migas, .cab-acc) .trabajo-btn .t-ico { color: var(--ambar); }
+.cab-acc .trabajo-btn { position: relative; width: auto; max-width: none; min-width: 44px; justify-content: center; }
+.cab-acc .t-cuenta {
+  position: absolute; top: -6px; right: -6px; min-width: 19px; padding: 1px 4px; border-radius: 10px;
+  background: var(--ambar); color: var(--tinta); font-size: 12px; font-weight: 700; text-align: center;
+}
 
 .inicio { max-width: 1060px; margin: 0 auto; padding: 0 14px 20px; }
 .ini-tit { margin: 22px 0 14px; }
@@ -1010,26 +1015,16 @@ a.mod:active { filter: brightness(.97); }
 a.mod .mod-txt { background: var(--ambar); }
 .mod-nom { font: 700 clamp(17px, 4.6vw, 23px)/1.1 var(--num); }
 .mod-desc { margin-top: 5px; font-size: 14px; color: var(--gris); }
-.taller-nav {
-  z-index: 26; display: grid; grid-template-columns: repeat(3, 1fr);
-  width: min(100%, 410px); min-height: var(--barra-inicio); margin: 18px auto 0;
-  background: var(--hoja); border: 1px solid var(--linea); border-radius: 10px;
+a.mod .mod-desc { color: #3d3318; }          /* sobre el ámbar */
+.mod-corta { display: none; font-size: 13px; line-height: 1.25; }
+/* qué es gratis y qué es PRO, debajo de las herramientas */
+.ini-pro-tira {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px;
+  margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--linea); border-radius: 10px; background: var(--hoja);
 }
-.taller-nav > * {
-  position: relative; display: grid; place-content: center; justify-items: center; gap: 3px;
-  color: var(--gris); background: transparent; border: 0; text-decoration: none; font-weight: 600;
-}
-.taller-nav [aria-current] { color: var(--tinta); }
-.taller-nav [aria-current]::after {
-  position: absolute; right: 25%; left: 25%; bottom: 0;
-  height: 3px; border-radius: 3px; background: var(--ambar); content: "";
-}
-.taller-nav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.taller-nav small {
-  position: absolute; inset: 5px 22% auto auto; min-width: 19px; padding: 1px 3px;
-  border-radius: 10px; background: var(--ambar); color: var(--tinta); font-weight: 700;
-}
-
+.ini-pro-tira p { flex: 1 1 260px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--gris); }
+.ini-pro-tira b { color: var(--tinta); }
+.ini-pro-activa { justify-content: flex-start; color: var(--tinta); }
 .visor-chapa { grid-area: plancha; min-width: 0; }
 .visor-chapa .plancha { border-radius: 10px; }
 .plancha { background: var(--reticula), #42494f; }
@@ -1093,16 +1088,10 @@ a.mod .mod-txt { background: var(--ambar); }
 @media (max-width: 899px) {
   .cabecera { position: sticky; top: 0; z-index: 21; padding-inline: 10px; }
   body:not(.en-inicio) .cabecera :is(.logo-enlace, .marca-taller), .cabecera .btn-pro span { display: none; }
-  .en-inicio .cabecera .btn-pro { display: none; }
-  .migas .trabajo-btn { padding-inline: 9px; max-width: 100px; }
-  .migas .t-nom { font-size: 12px; }
-  .en-inicio #pantalla { padding-bottom: calc(var(--barra-inicio) + env(safe-area-inset-bottom)); }
-  .taller-nav {
-    position: fixed; bottom: 0; width: 100%; left: 0; margin: 0;
-    padding-bottom: env(safe-area-inset-bottom); border-width: 1px 0 0; border-radius: 0;
-  }
-  .en-inicio .instalar { bottom: calc(var(--barra-inicio) + 8px + env(safe-area-inset-bottom)); }
-  .mod-desc { display: none; }
+  :is(.migas, .cab-acc) .trabajo-btn { padding-inline: 9px; max-width: 100px; }
+  :is(.migas, .cab-acc) .t-nom { font-size: 12px; }
+  .mod-largo { display: none; }
+  .mod-corta { display: block; }
   .app-chapa {
     grid-template-columns: minmax(0, 1fr) auto; gap: 8px 0;
     grid-template-areas:
@@ -1158,10 +1147,10 @@ a.mod .mod-txt { background: var(--ambar); }
 }
 
 @media (max-width: 420px) {
-  .migas .trabajo-btn .t-txt {
+  :is(.migas, .cab-acc) .trabajo-btn .t-txt {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
-  .migas .trabajo-btn .candado { display: none; }
+  :is(.migas, .cab-acc) .trabajo-btn .candado { display: none; }
 }
 
 @media (min-width: 620px) and (max-height: 660px) {

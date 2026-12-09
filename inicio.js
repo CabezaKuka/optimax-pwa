@@ -7,9 +7,7 @@ import { trabajosGuardados, pedirAbrir } from "./trabajos.js";
 // clase de color por oficio (app.css: .of-chapa, .of-herreria, .of-carpinteria)
 const slug = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const CASA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 9v12h5v-6h4v6h5V9"/></svg>`;
-const CARPETA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6l2 2h8v11H4Z"/></svg>`;
-const LLAVE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7a5 5 0 0 1-7 4.6l-7.8 8a2.1 2.1 0 1 1-3-3L11 9a5 5 0 0 1 5-6l-2 3 3 3 4-2Z"/></svg>`;
+const CARPETA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
 const NOMBRES = { chapa: "Desarrollos", guillotina: "Guillotina" };
 const ARTE_TALLER = new Set(["chapa", "portones", "barras", "guillotina"]);
 const fecha = (iso) => {
@@ -29,12 +27,13 @@ export function montar(cont) {
         ? `<li><a class="mod of-${slug(m.oficio)}" href="#${m.id}" aria-label="${m.nombre}">${tarjeta(m)}</a></li>`
         : `<li><div class="mod mod-off of-${slug(m.oficio)}" aria-disabled="true">${tarjeta(m, "Próximamente")}</div></li>`).join("")}
     </ul>
-    <nav class="taller-nav" aria-label="Navegación principal">
-      <a href="#" aria-current="page">${CASA}<span>Inicio</span></a>
-      <button type="button" id="ini-trabajos" aria-haspopup="dialog"${pro ? "" : ' data-abre-pro="trabajos"'}>
-        ${CARPETA}<span>Trabajos</span>${guardados.length ? `<small>${guardados.length}</small>` : ""}</button>
-      <button type="button" id="ini-pro" aria-haspopup="dialog"${pro ? "" : " data-abre-pro"}>${LLAVE}<span>PRO</span></button>
-    </nav>
+    ${pro
+      ? `<p class="ini-pro-tira ini-pro-activa"><b>PRO activa</b>${licencia()?.nombre ? ` · ${esc(licencia().nombre)}` : " en este equipo"}</p>`
+      : `<div class="ini-pro-tira">
+      <p><b>Gratis:</b> dibujá y mirá en pantalla, con límites.<br>
+      <b>Con la PRO:</b> las 12 figuras, listas de corte completas, PDF a escala, costos y trabajos guardados.</p>
+      <button type="button" class="btn-sec btn-chico" data-abre-pro>Ver la PRO</button>
+    </div>`}
   </div>
   <dialog class="hoja-pro hoja-ini-trabajos" id="hoja-ini-trabajos" aria-labelledby="it-tit">
     <form method="dialog" class="hoja">
@@ -42,18 +41,20 @@ export function montar(cont) {
       <h2 id="it-tit">Mis trabajos</h2>
       <ul class="it-lista" id="it-lista"></ul>
     </form>
-  </dialog>
-  ${pro ? `<dialog class="hoja-pro" id="hoja-inicio-pro" aria-labelledby="estado-pro-tit">
-    <form method="dialog" class="hoja">
-      <button class="cerrar" value="cerrar" aria-label="Cerrar">×</button>
-      <h2 id="estado-pro-tit">optiMAX Taller PRO</h2>
-      <p>${esc(licencia()?.nombre || "PRO activa en este equipo.")}</p>
-    </form>
-  </dialog>` : ""}`;
-  if (pro) {
-    armarHojaTrabajos(cont, ids);
-    cont.querySelector("#ini-pro").addEventListener("click", () => cont.querySelector("#hoja-inicio-pro").showModal());
-  }
+  </dialog>`;
+  // «Trabajos» en la cabecera, igual que dentro de los módulos (misma posición y forma en todas las pantallas)
+  document.querySelector("#ini-trabajos")?.remove();
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "ini-trabajos";
+  btn.className = "trabajo-btn";
+  btn.setAttribute("aria-haspopup", "dialog");
+  if (!pro) btn.dataset.abrePro = "trabajos";
+  btn.innerHTML = `<span class="t-ico">${CARPETA}</span><span class="t-txt"><span class="t-nom">Trabajos</span></span>` +
+    (guardados.length ? `<small class="t-cuenta">${guardados.length}</small>` : "") +
+    (pro ? "" : `<span class="candado" aria-hidden="true"></span>`);
+  document.querySelector(".cab-acc")?.insertBefore(btn, document.querySelector(".btn-pro"));
+  if (pro) armarHojaTrabajos(cont, ids, btn);
 }
 
 // sin foto (un módulo nuevo), el ícono en el recuadro
@@ -65,14 +66,15 @@ function tarjeta(m, estado = "") {
     : `<span class="mod-ico">${icono(m.icono)}</span>`;
   return `<span class="mod-img${arte ? ` arte-taller arte-${m.id}` : ""}">${foto}</span>
     <span class="mod-txt"><span class="mod-nom">${NOMBRES[m.id] || m.nombre}</span>` +
-    `<span class="mod-desc">${m.descripcion}</span>` +
+    `<span class="mod-desc mod-largo">${m.descripcion}</span>` +
+    `<span class="mod-desc mod-corta">${m.corta || m.descripcion}</span>` +
     (estado ? `<span class="pronto">${estado}</span>` : "") + `</span>`;
 }
 
 // PRO: la lista de todos los trabajos guardados (más nuevo primero); tocar uno abre su módulo con ese trabajo
-function armarHojaTrabajos(cont, ids) {
+function armarHojaTrabajos(cont, ids, boton) {
   const hoja = cont.querySelector("#hoja-ini-trabajos");
-  cont.querySelector("#ini-trabajos").addEventListener("click", () => {
+  boton.addEventListener("click", () => {
     const ts = trabajosGuardados(ids);
     hoja.querySelector("#it-lista").innerHTML = ts.length ? ts.map((t, i) => {
       const m = moduloPorId(t.modulo);
@@ -94,4 +96,4 @@ function armarHojaTrabajos(cont, ids) {
   hoja.addEventListener("click", (e) => { if (e.target === hoja) hoja.close(); });
 }
 
-export function desmontar() {}
+export function desmontar() { document.querySelector("#ini-trabajos")?.remove(); }
