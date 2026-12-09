@@ -153,12 +153,12 @@ export function armarModulos(archivos, base = BASE_PRO) {
   return urls;
 }
 
-/** POST al bot. Devuelve el JSON; lanza Error con un mensaje para el usuario si no hay conexión o el bot falla. */
+/** POST al bot (GET si no se pasa cuerpo). Devuelve el JSON; lanza Error con un mensaje para el usuario si no hay conexión o el bot falla. */
 async function alBot(ruta, cuerpo) {
   if (!SERVIDOR || SERVIDOR === "PENDIENTE") throw new Error("Esta versión todavía no tiene el servidor de activación configurado.");
   let r;
   try {
-    r = await fetch(`${SERVIDOR.replace(/\/$/, "")}${ruta}`, {
+    r = await fetch(`${SERVIDOR.replace(/\/$/, "")}${ruta}`, cuerpo === undefined ? { method: "GET" } : {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo),
     });
   } catch {
@@ -253,7 +253,7 @@ async function activarCon(clave, llave) {
 }
 
 // ------------------------------------------------------------------ compra desde la app
-/** La orden en curso guardada en este equipo ({token, orden, metodo, whatsapp, texto}) o null. */
+/** La orden en curso guardada en este equipo ({token, orden, metodo, whatsapp, texto, url}) o null. */
 export function compraPendiente() {
   try {
     const c = JSON.parse(leer(CLAVE_COMPRA) || "null");
@@ -272,9 +272,32 @@ export async function pedirCompra(metodo) {
   return d;
 }
 
-/** «Ya pagué»: la orden queda guardada en el equipo hasta que se resuelva. */
+/** ¿El bot ofrece pagar con tarjeta / Google Pay (Polar)? → {precio: "20 USD"} o null (apagado, sin conexión o error). */
+export async function tarjetaDisponible() {
+  try {
+    const d = await alBot("/pwa/polar/disponible");
+    return d.disponible === true && typeof d.precio === "string" ? { precio: d.precio } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Pago con tarjeta: el bot crea la orden y el checkout de Polar. → {orden, token, checkout_url} (la URL es de Polar). */
+export async function pedirCompraTarjeta() {
+  const d = await alBot("/pwa/polar/checkout", { codigo: codigoDispositivo() });
+  let u = null;
+  try { u = new URL(d.checkout_url); } catch { /* sin URL válida */ }
+  if (!d.token || !d.orden || !u || u.protocol !== "https:" || !["polar.sh", "buy.polar.sh"].includes(u.hostname)) {
+    throw new Error("El servidor no respondió bien.");
+  }
+  return d;
+}
+
+/** «Ya pagué» (o el pago abierto): la orden queda guardada en el equipo hasta que se resuelva. */
 export function guardarCompra(d, metodo) {
-  guardar(CLAVE_COMPRA, JSON.stringify({ token: d.token, orden: d.orden, metodo, whatsapp: d.whatsapp, texto: d.texto }));
+  guardar(CLAVE_COMPRA, JSON.stringify({
+    token: d.token, orden: d.orden, metodo, whatsapp: d.whatsapp, texto: d.texto, url: d.checkout_url,
+  }));
 }
 
 /**
@@ -282,8 +305,8 @@ export function guardarCompra(d, metodo) {
  * "desconocida", orden} o {estado: "aprobada", nombre} con la PRO ya activada en este equipo (y la orden olvidada).
  * Error sin conexión.
  */
-export async function consultarCompra(token) {
-  const d = await alBot("/pwa/compra/estado", { token });
+export async function consultarCompra(token, metodo) {
+  const d = await alBot(metodo === "tarjeta" ? "/pwa/polar/estado" : "/pwa/compra/estado", { token });
   if (d.estado !== "aprobada") return { estado: d.estado || "esperando", orden: d.orden };
   const r = await activarCon(d.clave, d.llave);
   olvidarCompra();
