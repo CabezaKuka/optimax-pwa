@@ -152,7 +152,8 @@ async function ofrecerTarjeta() {
   if (!t || PAGOS.some((m) => m.id === "tarjeta") || !$h("#pro-paso-pagar").hidden) return;
   const tarjeta = {
     id: "tarjeta", icono: "tarjeta", titulo: "Tarjeta o Google Pay", sub: "Visa, Mastercard · desde cualquier país",
-    precio: t.precio, tarjeta: true, marcas: ["Visa", "Mastercard", "Google Pay"], logos: [],
+    precio: t.precio, tarjeta: true, marcas: ["Visa", "Mastercard", "Google Pay"],
+    logos: ["img/pago/logo-visa.png", "img/pago/logo-mastercard.png", "img/pago/logo-googlepay.png"],
   };
   const i = EN_BOLIVIA ? Math.min(1, PAGOS.length) : 0;
   const elegido = $h("#pro-metodos input:checked")?.value;
