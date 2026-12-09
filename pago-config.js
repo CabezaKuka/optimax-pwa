@@ -7,8 +7,8 @@
 // transparente) que baja Max de la página de marca de cada empresa y deja en img/pago/ (ej. "img/pago/binance.svg");
 // si hay logos se muestran en lugar del texto. No agregar un logo sin tener el archivo: se vería roto.
 // «miniatura»: imagen propia chica en la tarjeta (el QR del cobro).
-export const PRECIO_BS = "250 Bs";
-export const PRECIO_USDT = "20 USDT";
+import { PRECIO_BS, PRECIO_USDT } from "./precios.js";   // los precios se editan en precios.js
+export { PRECIO_BS, PRECIO_USDT };
 
 export const METODOS = [
   {
