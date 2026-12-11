@@ -1,3 +1,4 @@
+import { analyticsDesign } from "../analytics.js";
 // Módulo Chapa: elegir figura, cargar medidas y ver la plantilla con sus cotas.
 // DEMO: las 4 figuras de geo/ (solo ver). PRO: las demás figuras (código en el repo privado, licencia.js) e
 // imprimir a escala.
@@ -261,6 +262,7 @@ function calcular({ ajustar = false } = {}) {
   $(".plancha").classList.remove("con-error");
   vista.mostrar(piezas, { ajustar });
   listar(piezas, t);
+  analyticsDesign("chapa");
 }
 
 function mostrarError(msg) {
