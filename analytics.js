@@ -26,7 +26,7 @@ export function startAnalytics(){
   }catch{enabled=false;}
 }
 export function analyticsModule(id){module=id||"";interacted=false;if(module)track("module_open",module);}
-export function analyticsInteraction(){interacted=true;}
+export function analyticsInteraction(){if(module)interacted=true;}
 export function analyticsDesign(id){if(interacted&&module===id)track("design_generated",id);}
 export function track(event,mod=module){
   try{
