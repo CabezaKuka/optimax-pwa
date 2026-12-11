@@ -1,5 +1,6 @@
 // optiMAX PWA: arranque, rutas (#inicio, #chapa, …), hoja de compra, instalación y service worker.
 // Cada módulo (modulos/*.js) exporta montar(contenedor) y desmontar().
+import { setupAnalytics, analyticsModule, analyticsInteraction } from "./analytics.js";
 import { moduloPorId } from "./modulos.js";
 import * as inicio from "./inicio.js";
 import { armarHojaPro, ponerContexto, abrirActivar, seguirCompra } from "./hoja-pro.js";
@@ -50,6 +51,7 @@ async function cambiar(destino, m) {
   const mio = ++turno;
   actual?.mod.desmontar?.();
   actual = null;
+  analyticsModule("");
   ponerContexto();
   pantalla.innerHTML = "";
   window.scrollTo(0, 0);
@@ -71,6 +73,7 @@ async function cambiar(destino, m) {
   if (mio !== turno) return;
   actual = { id: destino, mod };
   await mod.montar(pantalla);
+  if (mio === turno) analyticsModule(destino);
   if (mio === turno) abrirPedido(destino);        // «Mis trabajos» del inicio pidió abrir uno de este módulo
 }
 
@@ -82,6 +85,11 @@ function armarServiceWorker() {
 }
 
 // ------------------------------------------------------------------ arranque
+setupAnalytics();
+for (const event of ["input","change","click"]) pantalla.addEventListener(event, e => {
+  if (!e.isTrusted) return;
+  if (e.target.closest("input,select,textarea,button:not([data-abre-pro])")) analyticsInteraction();
+}, true);
 try {
   await iniciar();                                // clave guardada → verificar → abrir el código PRO
 } catch { /* sigue como DEMO */ }
