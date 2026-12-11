@@ -6,6 +6,7 @@
 // Abajo, «Ya compré: activar» → «Entrar con WhatsApp»: el bot da un código de un solo uso, se abre WhatsApp con el
 // mensaje para el bot y, cuando llega desde el número que compró, este equipo queda activado (licencia.js).
 import { pedirIngreso, consultarIngreso, pedirCompra, pedirCompraTarjeta, tarjetaDisponible, preciosDelBot, guardarCompra, consultarCompra, compraPendiente, olvidarCompra } from "./licencia.js";
+import { track } from "./analytics.js";
 import { METODOS } from "./pago-config.js";
 import { PRECIO_BS, PRECIO_USDT } from "./precios.js";
 
@@ -51,6 +52,7 @@ export function ponerContexto(nombre = "", extra = "") {
 const $h = (s) => document.querySelector("#hoja-pro").querySelector(s);
 
 export function abrirPro(motivo = "") {
+  if (!compraPendiente()) track("pro_click");
   const d = document.querySelector("#hoja-pro");
   $h("#pro-motivo").textContent = MOTIVOS[motivo] ?? MOTIVOS[""];
   $h("#pro-extra").innerHTML = contexto.extra;
@@ -215,6 +217,7 @@ function armarCompra() {
   // «Ya pagué»: el enlace abre WhatsApp con el aviso (lo hace el navegador); acá la orden queda guardada y se espera
   $h("#pro-ya-pague").addEventListener("click", (e) => {
     if (!ordenVista) { e.preventDefault(); return; }
+    track("checkout_open");
     guardarCompra(ordenVista, metodoElegido().id);
     pasoCompra("espera");
   });
@@ -222,6 +225,7 @@ function armarCompra() {
     const c = compraPendiente();
     if (c) await copiar(e.currentTarget, c.texto, "Copiar mensaje");
   });
+  $h("#pro-c-pagar").addEventListener("click", () => track("checkout_open"));
   $h("#pro-c-listo").addEventListener("click", () => location.reload());
   $h("#pro-c-otra").addEventListener("click", () => { olvidarCompra(); pasoCompra("elegir"); });
   document.querySelector("#hoja-pro").addEventListener("close", pararCompra);
