@@ -16,7 +16,7 @@ export function startAnalytics(){
   }catch{enabled=false;}
 }
 export function analyticsModule(id){module=id||"";interacted=false;if(module)track("module_open",module);}
-export function analyticsInteraction(){if(module)interacted=true;}
+export function analyticsInteraction(id){if(module===id)interacted=true;}
 export function analyticsDesign(id){if(interacted&&module===id)track("design_generated",id);}
 export function track(event,mod=module){
   try{
@@ -31,10 +31,11 @@ async function flush(){
   if(!enabled||sending||!state?.queue?.length)return;
   sending=true;
   const current=state, items=current.queue.slice(0,20);
+  let delivered=false;
   try{
     const r=await fetch(SERVIDOR.replace(/\/$/,"")+"/api/analytics/events",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({events:items}),keepalive:true,credentials:"omit",signal:AbortSignal.timeout(10000)});
-    if((r.ok||r.status===400)&&state===current){const ids=new Set(items.map(e=>e.id));state.queue=state.queue.filter(e=>!ids.has(e.id));}
-  }catch{}finally{sending=false;}
+    if((r.ok||r.status===400)&&state===current){delivered=true;const ids=new Set(items.map(e=>e.id));state.queue=state.queue.filter(e=>!ids.has(e.id));}
+  }catch{}finally{sending=false;if(delivered&&enabled&&state?.queue?.length)void flush();}
 }
 export function setupAnalytics(){
   try{
@@ -52,7 +53,13 @@ export function setupAnalytics(){
     document.body.append(link);
     startAnalytics();
     window.addEventListener("online",flush);
-    window.addEventListener("pagehide",flush);
+    const finalSend=()=>{
+      if(!enabled||!state?.queue?.length)return;
+      // Duplicate in-flight events are safe: SQLite deduplicates by event id.
+      try{navigator.sendBeacon(SERVIDOR.replace(/\/$/,"")+"/api/analytics/events",new Blob([JSON.stringify({events:state.queue.slice(0,20)})],{type:"text/plain"}));}catch{}
+    };
+    window.addEventListener("pagehide",finalSend);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)finalSend();});
     setInterval(flush,15000);
   }catch{}
 }
