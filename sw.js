@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que ande sin internet. Al cambiar cualquier archivo, subir VERSION
 // (si no, los que ya la tienen siguen viendo la vieja hasta que se borre la caché).
-const VERSION = "optimax-pwa-68";
+const VERSION = "optimax-pwa-69";
 const ARCHIVOS = [
   "./", "index.html", "app.css", "app.js", "analytics.js", "vista.js", "manifest.webmanifest",
   "modulos.js", "inicio.js", "hoja-gesto.js", "instalar.js", "iconos.js", "licencia.js", "licencia-config.js", "vendor/ed25519.js", "hoja-pro.js", "pago-config.js", "precios.js", "salida.js", "trabajos.js", "modulos/chapa.js", "modulos/barras.js", "barras/motor.js",
@@ -21,7 +21,7 @@ const ARCHIVOS = [
 self.addEventListener("install", (e) => {
   // pro.bin (código PRO cifrado) aparte: si una versión no lo trae, la app igual se instala
   e.waitUntil(caches.open(VERSION)
-    .then((c) => c.addAll(ARCHIVOS).then(() => c.add("pro.bin").catch(() => {})))
+    .then((c) => c.addAll(ARCHIVOS.map(path => new Request(path, { cache: "reload" }))).then(() => c.add(new Request("pro.bin", {cache:"reload"})).catch(() => {})))
     .then(() => self.skipWaiting()));
 });
 
@@ -40,9 +40,9 @@ self.addEventListener("fetch", (e) => {
   // guardan la primera vez que se usan (abrir el 3D, ver la galería)
   const ruta = new URL(req.url).pathname;
   const alUsar = ruta.endsWith("/vendor/three.min.js") || /\/img\/modelos\/[^/]+\.webp$/.test(ruta);
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r ||
+  e.respondWith(caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true })).then((r) => r ||
     fetch(req).then((resp) => {
       if (alUsar && resp.ok) { const copia = resp.clone(); caches.open(VERSION).then((c) => c.put(req, copia)); }
       return resp;
-    }).catch(() => (req.mode === "navigate" ? caches.match("index.html") : Response.error()))));
+    }).catch(() => (req.mode === "navigate" ? caches.open(VERSION).then(c=>c.match("index.html")) : Response.error()))));
 });

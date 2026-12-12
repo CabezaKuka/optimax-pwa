@@ -45,7 +45,7 @@ function guardar() {
   trabajos?.cambio();
 }
 
-export async function montar(cont) {
+export async function montar(cont, medir = false) {
   raiz = cont;
   est = cargarMemoria();
   est.filas = est.filas.map(([a, l, c]) => [String(a), String(l), Math.max(1, Math.trunc(c) || 1)]);
@@ -66,7 +66,7 @@ export async function montar(cont) {
     modulo: "guillotina", tipo: "guillotina", nesting: true, datos: datosTrabajo, cargar: cargarTrabajo,
     nuevo: nuevoTrabajo, sugerido: () => planchaElegida()?.material || "Guillotina",
   });
-  calcular();
+  calcular(medir);
   if (salidaPdf) activarBoton($("#g-pdf"), "Imprimir o guardar en PDF", guardarPdf);
 }
 
@@ -85,6 +85,7 @@ function guardarPdf() {
 }
 
 export function desmontar() {
+  medirPendiente = false;
   clearTimeout(reloj);
   cerrarSalida();
   turno++;                                         // cancela un cálculo PRO en marcha
@@ -250,10 +251,12 @@ function armarEventos() {
   });
 }
 
-function programar(ms = 300) {
-  analyticsInteraction("guillotina");
+let medirPendiente = false;
+function programar(ms = 300, medir = true) {
+  if (medir) analyticsInteraction("guillotina");
+  medirPendiente ||= medir;
   clearTimeout(reloj);
-  reloj = setTimeout(calcular, ms);
+  reloj = setTimeout(() => { const registrar = medirPendiente; medirPendiente = false; calcular(registrar); }, ms);
 }
 
 // ------------------------------------------------------------------ cálculo
@@ -278,7 +281,7 @@ function leerDatos() {
   return d;
 }
 
-async function calcular() {
+async function calcular(medir = false) {
   guardar();
   const mio = ++turno;
   const err = $("#g-error"), demo = $("#g-demo");
@@ -315,7 +318,7 @@ async function calcular() {
   }
   $("#g-resultado").hidden = false;
   mostrar(res);
-  if (res.n_planchas > 0) analyticsDesign("guillotina");
+  if (medir && res.n_planchas > 0) analyticsDesign("guillotina");
 }
 
 // ------------------------------------------------------------------ resultado
@@ -443,7 +446,7 @@ function elegirPlancha(nombre) {
   }
   est.plancha = pl ? pl.nombre : "";
   opcionesPlanchas();
-  programar(0);
+  programar(0, false);
 }
 
 function abrirPlanchas() {
@@ -614,7 +617,8 @@ async function cargarTrabajo(op) {
   }
   guardar();
   desmontar();
-  await montar(raiz);
+  if (piezas.length) analyticsInteraction("guillotina");
+  await montar(raiz, piezas.length > 0);
   const msgs = [];
   if (!pl && g.material) msgs.push(`La plancha «${g.material}» no está en tu lista: quedó como «Otra medida».`);
   if (avisos.length) msgs.push(avisos.join(" "));
