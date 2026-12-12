@@ -42,7 +42,7 @@ function cargarMemoria() {
 let raiz, vista, memoria, figs, fig, crudo, espesor, reloj, salida = null, ultimas = null, trabajos = null;
 let limpiar = [], vistas;
 
-export async function montar(cont) {
+export async function montar(cont, medir = false) {
   raiz = cont;
   memoria = cargarMemoria();
   memoria.valores ??= {};
@@ -65,7 +65,7 @@ export async function montar(cont) {
     modulo: "chapa", tipo: "chapa_pwa", nesting: false, datos: datosTrabajo, cargar: cargarTrabajo,
     nuevo: nuevoTrabajo, sugerido: () => fig.nombre,
   });
-  calcular({ ajustar: true });
+  calcular({ ajustar: true, medir });
 }
 
 export function desmontar() {
@@ -235,11 +235,11 @@ function cambiar(clave, valor) {
   analyticsInteraction("chapa");
   if (clave === "_espesor") espesor = valor; else crudo[clave] = valor;
   clearTimeout(reloj);
-  reloj = setTimeout(calcular, 220);
+  reloj = setTimeout(() => calcular({ medir: true }), 220);
 }
 
 // ------------------------------------------------------------------ cálculo
-function calcular({ ajustar = false } = {}) {
+function calcular({ ajustar = false, medir = false } = {}) {
   marcarError(null);
   let piezas, t, v;
   try {
@@ -263,7 +263,7 @@ function calcular({ ajustar = false } = {}) {
   $(".plancha").classList.remove("con-error");
   vista.mostrar(piezas, { ajustar });
   listar(piezas, t);
-  if (piezas.length) analyticsDesign("chapa");
+  if (medir && piezas.length) analyticsDesign("chapa");
 }
 
 function mostrarError(msg) {
@@ -317,7 +317,7 @@ function elegir(g) {
   marcarFigura();
   armarFormulario();
   ponerContexto(fig.nombre, figurasProHTML());
-  calcular({ ajustar: true });
+  calcular({ ajustar: true, medir: true });
 }
 
 // ------------------------------------------------------------------ PDF: plano y plantilla (PRO)
@@ -416,7 +416,8 @@ async function cargarTrabajo(op) {
   memoria.valores[c.figura] = { ...(c.valores || {}) };
   guardarMemoria();
   desmontar();
-  await montar(raiz);
+  analyticsInteraction("chapa");
+  await montar(raiz, true);
   return "";
 }
 
