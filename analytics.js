@@ -1,6 +1,6 @@
 // Estadísticas de producto: cinco eventos, sin medidas ni datos de licencia.
 import { SERVIDOR } from "./licencia-config.js";
-const VERSION = "69", INACTIVIDAD = 30*60*1000;
+const VERSION = "70", INACTIVIDAD = 30*60*1000;
 const endpoint = SERVIDOR.replace(/\/$/,"")+"/api/analytics/events";
 const MODULOS = new Set(["chapa","portones","barras","guillotina"]);
 const EVENTOS = new Set(["app_open","module_open","design_generated","pro_click","checkout_open"]);
@@ -30,7 +30,8 @@ function activity(){
 export function startAnalytics(){
   if(enabled||stopped)return;
   try{
-    if(navigator.globalPrivacyControl===true||navigator.doNotTrack==="1"){stats.status="Desactivado por preferencia de privacidad";return;}
+    // DNT no bloquea estas estadísticas propias de funcionamiento. GPC y la baja voluntaria se respetan.
+    if(navigator.globalPrivacyControl===true){stats.status="Desactivado por Global Privacy Control";return;}
     const p=new URLSearchParams(location.search);
     state={queue:[],source:"",campaign:"",content:""};
     enabled=true;
@@ -116,7 +117,7 @@ export function setupAnalytics(){
     link.addEventListener("click",e=>{
       e.preventDefault();
       const d=document.createElement("dialog");
-      const p=document.createElement("p");p.textContent="Registramos estadísticas de uso de esta sesión: apertura, módulo, utilización, interés PRO e inicio de pago. Una utilización por módulo y sesión. Nueva sesión después de 30 minutos de inactividad. No enviamos medidas, diseños, datos de licencia ni identificadores persistentes. Retención en el servidor: 90 días. Se respeta la señal de privacidad del navegador.";
+      const p=document.createElement("p");p.textContent="Registramos estadísticas de uso de esta sesión: apertura, módulo, utilización, interés PRO e inicio de pago. Una utilización por módulo y sesión. Nueva sesión después de 30 minutos de inactividad. Se recopilan automáticamente eventos de uso, tipo de dispositivo y referencia de campaña, aunque esté activada la opción No realizar seguimiento (DNT). No usamos cookies de seguimiento ni identificadores persistentes, ni enviamos medidas, diseños o datos de licencia. Retención de estadísticas: 90 días. Respetamos Global Privacy Control (GPC). Podés desactivar las estadísticas de esta sesión desde este aviso.";
       const diag=document.createElement("pre");diag.style.cssText="white-space:pre-wrap;font-size:12px;overflow-wrap:anywhere";diag.textContent=diagnosticText();
       const refresh=document.createElement("button");refresh.type="button";refresh.textContent="Actualizar diagnóstico";refresh.onclick=()=>{diag.textContent=diagnosticText();void flush();};
       const stop=document.createElement("button");stop.type="button";stop.textContent="Desactivar estadísticas de esta sesión";
