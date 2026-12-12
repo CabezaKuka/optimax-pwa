@@ -22,6 +22,7 @@ function ponerOficio(m) {
 }
 
 let vinoDelInicio = false;
+let primeraRuta = true;
 let navMarca = 0;               // la transición más nueva es la que limpia la dirección       // el módulo abierto se abrió desde el inicio (hay una entrada anterior de la app para volver)
 
 async function ir() {
@@ -49,6 +50,8 @@ async function ir() {
 
 async function cambiar(destino, m) {
   const mio = ++turno;
+  const entrada = primeraRuta ? "landing" : "navigation";
+  primeraRuta = false;
   actual?.mod.desmontar?.();
   actual = null;
   analyticsModule("");
@@ -72,7 +75,7 @@ async function cambiar(destino, m) {
   const mod = await m.cargar();
   if (mio !== turno) return;
   actual = { id: destino, mod };
-  analyticsModule(destino);
+  analyticsModule(destino, entrada);
   await mod.montar(pantalla);
   if (mio === turno) abrirPedido(destino);        // «Mis trabajos» del inicio pidió abrir uno de este módulo
 }
@@ -80,7 +83,7 @@ async function cambiar(destino, m) {
 // ------------------------------------------------------------------ service worker (instalar: instalar.js)
 function armarServiceWorker() {
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js").catch(() => { /* sin caché: igual anda con internet */ });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => { /* sin caché: igual anda con internet */ });
   }
 }
 
