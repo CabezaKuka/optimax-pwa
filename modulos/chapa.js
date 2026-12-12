@@ -1,4 +1,4 @@
-import { analyticsDesign } from "../analytics.js";
+import { analyticsDesign, analyticsInteraction } from "../analytics.js";
 // Módulo Chapa: elegir figura, cargar medidas y ver la plantilla con sus cotas.
 // DEMO: las 4 figuras de geo/ (solo ver). PRO: las demás figuras (código en el repo privado, licencia.js) e
 // imprimir a escala.
@@ -232,6 +232,7 @@ function campo(p, valor = crudo[p.clave]) {
 }
 
 function cambiar(clave, valor) {
+  analyticsInteraction("chapa");
   if (clave === "_espesor") espesor = valor; else crudo[clave] = valor;
   clearTimeout(reloj);
   reloj = setTimeout(calcular, 220);
@@ -262,7 +263,7 @@ function calcular({ ajustar = false } = {}) {
   $(".plancha").classList.remove("con-error");
   vista.mostrar(piezas, { ajustar });
   listar(piezas, t);
-  analyticsDesign("chapa");
+  if (piezas.length) analyticsDesign("chapa");
 }
 
 function mostrarError(msg) {
@@ -311,6 +312,7 @@ function listar(piezas, t) {
 
 function elegir(g) {
   if (g === fig) return;
+  analyticsInteraction("chapa");
   fig = g;
   marcarFigura();
   armarFormulario();

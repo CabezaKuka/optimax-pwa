@@ -1,4 +1,4 @@
-import { analyticsDesign } from "../analytics.js";
+import { analyticsDesign, analyticsInteraction } from "../analytics.js";
 // Módulo Guillotina y melamina: rectángulos en planchas con cortes de lado a lado (cizalla, sierra de paneles).
 // DEMO: las 144 combinaciones fijas, hasta 5 piezas, sin precio. PRO: la búsqueda completa del escritorio (por
 // tiempo, sin trabar la pantalla), sin límite y precio por pieza (repo privado, guillotina/optimizar.js).
@@ -251,6 +251,7 @@ function armarEventos() {
 }
 
 function programar(ms = 300) {
+  analyticsInteraction("guillotina");
   clearTimeout(reloj);
   reloj = setTimeout(calcular, ms);
 }
@@ -314,7 +315,7 @@ async function calcular() {
   }
   $("#g-resultado").hidden = false;
   mostrar(res);
-  analyticsDesign("guillotina");
+  if (res.n_planchas > 0) analyticsDesign("guillotina");
 }
 
 // ------------------------------------------------------------------ resultado
