@@ -265,6 +265,7 @@ function guardarPdf() {
 }
 
 export function desmontar() {
+  medirPendiente = false;
   ANGOSTA.removeEventListener("change", acomodarVista);
   raiz?.classList.remove("p-en-galeria");
   removeEventListener("resize", alRedimensionar);
@@ -786,10 +787,12 @@ function armarEventos() {
   observador.observe($("#p-dibujo"));
 }
 
+let medirPendiente = false;
 function programar(ms = 300, medir = true) {
   if (medir) analyticsInteraction("portones");
+  medirPendiente ||= medir;
   clearTimeout(reloj);
-  reloj = setTimeout(() => calcular(medir), ms);
+  reloj = setTimeout(() => { const registrar = medirPendiente; medirPendiente = false; calcular(registrar); }, ms);
 }
 
 // ------------------------------------------------------------------ perfiles
