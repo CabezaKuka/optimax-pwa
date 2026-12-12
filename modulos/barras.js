@@ -1,4 +1,4 @@
-import { analyticsDesign } from "../analytics.js";
+import { analyticsDesign, analyticsInteraction } from "../analytics.js";
 // Módulo Barras y tubos: cómo cortar las barras para aprovecharlas mejor.
 // DEMO: cálculo rápido, hasta 5 piezas (sumando cantidades), sin precio. PRO: optimizador completo del escritorio,
 // sin límite y precio por pieza (repo privado, barras/optimizar.js).
@@ -195,6 +195,7 @@ function armarEventos() {
 }
 
 function programar(ms = 250) {
+  analyticsInteraction("barras");
   clearTimeout(reloj);
   reloj = setTimeout(calcular, ms);
 }
@@ -243,7 +244,7 @@ function calcular() {
   }
   $("#b-resultado").hidden = false;
   mostrar(ultimo);
-  analyticsDesign("barras");
+  if (ultimo.n_barras > 0) analyticsDesign("barras");
 }
 
 // ------------------------------------------------------------------ resultado
