@@ -85,6 +85,7 @@ function guardarPdf() {
 }
 
 export function desmontar() {
+  medirPendiente = false;
   clearTimeout(reloj);
   cerrarSalida();
   turno++;                                         // cancela un cálculo PRO en marcha
@@ -250,10 +251,12 @@ function armarEventos() {
   });
 }
 
+let medirPendiente = false;
 function programar(ms = 300, medir = true) {
   if (medir) analyticsInteraction("guillotina");
+  medirPendiente ||= medir;
   clearTimeout(reloj);
-  reloj = setTimeout(() => calcular(medir), ms);
+  reloj = setTimeout(() => { const registrar = medirPendiente; medirPendiente = false; calcular(registrar); }, ms);
 }
 
 // ------------------------------------------------------------------ cálculo
