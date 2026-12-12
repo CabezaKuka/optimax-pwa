@@ -79,7 +79,7 @@ const perfiles = () => P.perfilesDe(est.perfiles.filter((m, i) => !repetido(est.
 /** ¿Se ven la lista de corte, las barras, el peso y las cotas? PRO siempre; DEMO, la reja de ventana hasta 1500 × 1000. */
 const fabricable = (it = est.item) => !!pro || P.demoPermite(it);
 
-export async function montar(cont) {
+export async function montar(cont, medir = false) {
   raiz = cont;
   est = cargarMemoria();
   const tipos = await cargarPro("portones/tipos.js");
@@ -103,7 +103,7 @@ export async function montar(cont) {
   acomodarVista();
   ANGOSTA.addEventListener("change", acomodarVista);
   armarGaleria();
-  calcular();
+  calcular(medir);
   if (salidaPdf) activarBoton($("#p-pdf"), "Imprimir o guardar en PDF", guardarPdf);
   if (!est.item.modelo) mostrarGaleria();              // sin modelo elegido (primera vez o «Nuevo»): la galería
 }
@@ -745,7 +745,7 @@ function armarEventos() {
     r.addEventListener("change", () => { if (r.checked) { est.item.armado = r.value; habilitar(); programar(0); } });
   }
   for (const r of raiz.querySelectorAll('input[name="p-trav_lado"]')) {
-    r.addEventListener("change", () => { if (r.checked) { est.item.trav_lado = r.value; guardar(); dibujar(); dibujarCompleta(); } });
+    r.addEventListener("change", () => { if (r.checked) { est.item.trav_lado = r.value; guardar(); dibujar(); dibujarCompleta(); if (calc?.resultados[0] && !calc.errores.length) { analyticsInteraction("portones"); analyticsDesign("portones"); } } });
   }
   for (const r of raiz.querySelectorAll('input[name="p-trav_modo"]')) {
     r.addEventListener("change", () => {
@@ -786,10 +786,10 @@ function armarEventos() {
   observador.observe($("#p-dibujo"));
 }
 
-function programar(ms = 300) {
-  analyticsInteraction("portones");
+function programar(ms = 300, medir = true) {
+  if (medir) analyticsInteraction("portones");
   clearTimeout(reloj);
-  reloj = setTimeout(calcular, ms);
+  reloj = setTimeout(() => calcular(medir), ms);
 }
 
 // ------------------------------------------------------------------ perfiles
@@ -853,7 +853,7 @@ function abrirPerfiles() {
 function cerrarPerfiles() {
   const antes = est.perfiles.length;
   est.perfiles = est.perfiles.filter((m) => String(m.medidas || "").trim());
-  if (est.perfiles.length !== antes) { renombrar(); opcionesPerfiles(); programar(0); }
+  if (est.perfiles.length !== antes) { renombrar(); opcionesPerfiles(); programar(0, false); }
   abierto = -1; borrando = -1;
 }
 
@@ -983,7 +983,7 @@ function conMemoria(faltan) {
   };
 }
 
-function calcular() {
+function calcular(medir = false) {
   guardar();
   const faltan = [];
   const opt = pro ? conMemoria(faltan) : optimizarRapido;
@@ -993,7 +993,7 @@ function calcular() {
   }
   calc.problemas = P.verificar(calc);
   mostrar();
-  if (calc.resultados[0] && !calc.errores.length) analyticsDesign("portones");
+  if (medir && calc.resultados[0] && !calc.errores.length) analyticsDesign("portones");
   if (faltan.length) optimizarAparte(faltan);
   else { pedido++; $("#p-opt").hidden = true; }
 }
@@ -1289,7 +1289,8 @@ async function cargarTrabajo(op) {
   if (p.margen !== undefined) est.margen = String(p.margen);
   guardar();
   desmontar();
-  await montar(raiz);
+  if (items.length) analyticsInteraction("portones");
+  await montar(raiz, items.length > 0);
   return msgs.join(" ");
 }
 
