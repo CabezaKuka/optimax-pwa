@@ -1,4 +1,4 @@
-import { analyticsDesign } from "../analytics.js";
+import { analyticsDesign, analyticsInteraction } from "../analytics.js";
 // Módulo Rejas y portones (herrería): elevación con marcas, lista de corte de cada perfil, barras a comprar, peso,
 // soldadura y pintura. Port de ui_portones.py del escritorio, con un solo trabajo (con cantidad).
 // DEMO (27-nov, Max): dibuja y muestra en 3D cualquier reja o portón, con las medidas que quiera. La lista de corte, las
@@ -787,6 +787,7 @@ function armarEventos() {
 }
 
 function programar(ms = 300) {
+  analyticsInteraction("portones");
   clearTimeout(reloj);
   reloj = setTimeout(calcular, ms);
 }
@@ -992,7 +993,7 @@ function calcular() {
   }
   calc.problemas = P.verificar(calc);
   mostrar();
-  analyticsDesign("portones");
+  if (calc.resultados[0] && !calc.errores.length) analyticsDesign("portones");
   if (faltan.length) optimizarAparte(faltan);
   else { pedido++; $("#p-opt").hidden = true; }
 }
