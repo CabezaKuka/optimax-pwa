@@ -26,7 +26,7 @@ function guardar() {
   trabajos?.cambio();
 }
 
-export async function montar(cont) {
+export async function montar(cont, medir = false) {
   raiz = cont;
   est = cargarMemoria();
   est.filas = est.filas.map(([l, c]) => [String(l), Math.max(1, Math.trunc(c) || 1)]);
@@ -45,7 +45,7 @@ export async function montar(cont) {
     modulo: "barras", tipo: "barras", nesting: true, datos: datosTrabajo, cargar: cargarTrabajo,
     nuevo: nuevoTrabajo, sugerido: () => "Barras",
   });
-  calcular();
+  calcular(medir);
   if (salidaPdf) activarBoton($("#b-pdf"), "Imprimir o guardar en PDF", guardarPdf);
 }
 
@@ -194,10 +194,10 @@ function armarEventos() {
   });
 }
 
-function programar(ms = 250) {
-  analyticsInteraction("barras");
+function programar(ms = 250, medir = true) {
+  if (medir) analyticsInteraction("barras");
   clearTimeout(reloj);
-  reloj = setTimeout(calcular, ms);
+  reloj = setTimeout(() => calcular(medir), ms);
 }
 
 // ------------------------------------------------------------------ cálculo
@@ -216,7 +216,7 @@ function leerDatos() {
   return { barra, corte, filas };
 }
 
-function calcular() {
+function calcular(medir = false) {
   guardar();
   const err = $("#b-error"), demo = $("#b-demo");
   err.hidden = true;
@@ -244,7 +244,7 @@ function calcular() {
   }
   $("#b-resultado").hidden = false;
   mostrar(ultimo);
-  if (ultimo.n_barras > 0) analyticsDesign("barras");
+  if (medir && ultimo.n_barras > 0) analyticsDesign("barras");
 }
 
 // ------------------------------------------------------------------ resultado
@@ -325,7 +325,8 @@ async function cargarTrabajo(op) {
   est.reparto = String(b.reparto ?? "0") === "1";
   guardar();
   desmontar();
-  await montar(raiz);
+  if (piezas.length) analyticsInteraction("barras");
+  await montar(raiz, piezas.length > 0);
   return avisos.join(" ");
 }
 
