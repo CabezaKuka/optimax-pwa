@@ -8,6 +8,24 @@
 // arma entorno.armar(T, basura) → {opción: Group | null}; no cambia el encuadre al cambiar (sí el piso, que los cubre).
 
 let abierta = null;
+// Un solo WebGLRenderer (un contexto WebGL) para toda la página, reusado en cada apertura (26-nov): crear uno nuevo cada
+// vez fallaba en la tablet de Max después de un par de veces («no puede mostrar 3D»): los navegadores dan pocos contextos
+// y el que se suelta no siempre se libera enseguida. Si el contexto se perdió (el sistema lo quitó), se crea otro.
+let ren = null, contextos = 0;
+function renderer(T) {
+  if (ren && !ren.getContext().isContextLost()) return ren;
+  if (ren) { try { ren.dispose(); } catch { /* ya perdido */ } }
+  ren = new T.WebGLRenderer({ antialias: true, alpha: true });
+  contextos++;
+  ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  ren.outputColorSpace = T.SRGBColorSpace;
+  ren.domElement.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    const a = abierta?.capa.querySelector(".p-3d-aviso");
+    if (a) { a.textContent = "⚠ Se cortó la vista 3D: cerrala y volvé a abrirla."; a.hidden = false; }
+  });
+  return ren;
+}
 
 /** true si hay una vista 3D abierta. */
 export const visorAbierto = () => !!abierta;
@@ -63,7 +81,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   (destino || document.body).append(capa);
   let completa = !destino;
   if (completa) document.body.classList.add("sin-scroll");
-  const est = { cerrar: null };
+  const est = { capa, cerrar: null };
   abierta = est;
   const cerrar = (usuario = false) => {
     est.cerrar?.();
@@ -98,7 +116,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   }
   if (abierta !== est) return;                            // la cerraron mientras cargaba
   let ren;
-  try { ren = new T.WebGLRenderer({ antialias: true, alpha: !!destino }); } catch {
+  try { ren = renderer(T); } catch {
     // Brave: los escudos (protección de huellas) bloquean WebGL después de un par de aperturas (26-nov, tablet de Max)
     lienzo.innerHTML = navigator.brave
       ? `<p class="error-txt">Brave está bloqueando la vista 3D: tocá el león, al lado de la dirección, apagá los escudos
@@ -107,8 +125,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
     return;
   }
   lienzo.innerHTML = "";
-  ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  ren.outputColorSpace = T.SRGBColorSpace;
+  capa.dataset.contextos = String(contextos);
   lienzo.append(ren.domElement);
 
   const escena = new T.Scene();
@@ -125,7 +142,8 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   let res;
   try { res = armar(T, grupo, basura) || {}; } catch (e) {
     for (const b of basura) b.dispose();
-    ren.dispose();
+    ren.renderLists.dispose();
+    ren.domElement.remove();
     lienzo.innerHTML = `<p class="error-txt">No se pudo armar la vista 3D: ${String(e.message || e)}</p>`;
     return;
   }
@@ -206,7 +224,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   let girando = false, vivo = true;
   capa.querySelector(".p-3d-frente").addEventListener("click", () => { girando = false; vista(0, 0); });
   capa.querySelector(".p-3d-girar").addEventListener("click", () => { girando = !girando; });
-  ren.domElement.addEventListener("pointerdown", () => { girando = false; });
+  lienzo.addEventListener("pointerdown", () => { girando = false; });
   const cuadro = () => {
     if (!vivo) return;
     if (girando) { ctl.autoRotate = true; ctl.autoRotateSpeed = 2; } else ctl.autoRotate = false;
@@ -231,8 +249,8 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
     obs.disconnect();
     ctl.dispose();
     for (const b of basura) b.dispose();
-    ren.dispose();
-    ren.forceContextLoss?.();
+    ren.renderLists.dispose();
+    ren.domElement.remove();
   };
 }
 

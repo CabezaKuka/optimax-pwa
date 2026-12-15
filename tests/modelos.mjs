@@ -20,7 +20,7 @@ ok("12 modelos", M.MODELOS.length === 12);
 ok("pestaña portones: 12", M.modelosDe("porton").length === 12);
 ok("pestaña reja: sin doble ni paños (8)", M.modelosDe("reja").length === 8 &&
   M.modelosDe("reja").every((m) => m.cambios.trav_modo !== "doble" && !(m.cambios.n_panos > 1)));
-ok("modelo: dato solo de la PWA", P.SOLO_PWA.includes("modelo") && P.ITEM_DEF.modelo === "");
+ok("modelo: también en la PC (28-nov)", !P.SOLO_PWA.includes("modelo") && P.ITEM_DEF.modelo === "");
 ok("normalizarItem guarda el modelo", P.normalizarItem({ modelo: "chapa" }).modelo === "chapa");
 
 for (const m of M.MODELOS) {

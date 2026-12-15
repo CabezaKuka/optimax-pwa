@@ -21,6 +21,14 @@ PUERTO = 8791
 ok = mal = 0
 
 
+def contexto(b, **opciones):
+    """Evita enviar eventos de las pruebas a las estadísticas de producción."""
+    ctx = b.new_context(**opciones)
+    ctx.route("**/api/analytics/events", lambda ruta: ruta.fulfill(
+        status=204, headers={"Access-Control-Allow-Origin": "*"}))
+    return ctx
+
+
 def control(cond, que):
     global ok, mal
     if cond:
@@ -98,7 +106,7 @@ def arrastrar(cdp, x, y0, y1, n=12):
 
 
 def celular(b, base, cap):
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -195,7 +203,8 @@ def celular(b, base, cap):
     pg.click("a.mod[href='#chapa']")
     pg.wait_for_selector("#chapas li")
     control(pg.url.endswith("#chapa"), "chapa: dirección #chapa")
-    control(pg.is_visible(".pie") and pg.is_visible(".marca-taller"), "chapa: con el pie y la cabecera")
+    control(pg.is_visible(".pie") and pg.is_visible(".cabecera") and not pg.is_visible(".marca-taller"),
+            "chapa: pie y cabecera compacta en celular")
     control(pg.is_visible("#migas"), "chapa: «← Inicio» visible")
     control(pg.inner_text("#fig-nom") == "T de caño", "chapa: figura por defecto")
     control(pg.evaluate("getComputedStyle(document.querySelector('#form input')).userSelect") == "text", "app: los campos siguen seleccionables")
@@ -797,7 +806,7 @@ AVISO_CHROME = """() => { const e = new Event("beforeinstallprompt", { cancelabl
 def instalar(b, base, cap):
     """Instalar (instalar.js): Chrome con beforeinstallprompt, iPhone, Facebook / Instagram, ya instalada."""
     def abrir(**kw):
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, **kw)
+        ctx = contexto(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, **kw)
         pg = ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -856,7 +865,7 @@ def instalar(b, base, cap):
     ctx.close()
 
     # celular angosto (360): la cabecera con el ícono, la etiqueta y Comprar PRO entra
-    ctx = b.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
+    ctx = contexto(b, viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     pg.goto(base + "#barras")
     pg.wait_for_selector("#piezas")
@@ -928,7 +937,7 @@ def instalar(b, base, cap):
 def portones_arriba(b, base):
     """Rejas y portones (26-nov): en el celular el dibujo va arriba (como en los desarrollos), en la PC a la derecha;
     reja de ventana por defecto 800 × 800; 3D bloqueado en Brave → aviso de los escudos."""
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -969,7 +978,7 @@ def portones_arriba(b, base):
     control(not errs, f"portones arriba: errores de JS {errs}")
     ctx.close()
     # Brave con WebGL bloqueado
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     pg.add_init_script("""Object.defineProperty(navigator, 'brave', { value: { isBrave: () => Promise.resolve(true) } });
       const g = HTMLCanvasElement.prototype.getContext;
@@ -989,7 +998,7 @@ def portones_arriba(b, base):
 def hoja_portones(b, base, cap=None):
     """Rejas y portones en el celular con la hoja (26-nov, propuesta G): dibujo arriba + hoja de opciones + barra de 5
     botones; medidas de muestra por tipo; 3D con paredes por defecto; títulos sin repetir; «Trabajos» al lado de Inicio."""
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -1098,8 +1107,38 @@ def hoja_portones(b, base, cap=None):
     ctx.close()
 
 
+def tresd_repetido(b, base):
+    """El 3D abierto y cerrado muchas veces (26-nov: en la tablet de Max fallaba después de un par): un solo contexto
+    WebGL para toda la página, que sigue vivo."""
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    malos, ctxs = [], set()
+    for modulo, boton, n in (("portones", "#p-3d", 25), ("chapa", "#z-3d", 15)):
+        pg.goto(base + "#" + modulo)
+        if modulo == "portones":
+            galeria_libre(pg)
+        pg.wait_for_selector(boton)
+        for k in range(n):
+            pg.click(boton)
+            pg.wait_for_selector(".p-3d[data-piezas]", timeout=15000)
+            pg.wait_for_timeout(120)
+            ok = pg.evaluate("""() => { const c = document.querySelector('.p-3d canvas');
+              const g = c && (c.getContext('webgl2') || c.getContext('webgl'));
+              return !!g && !g.isContextLost() && !document.querySelector('.p-3d .error-txt') }""")
+            ctxs.add(pg.get_attribute(".p-3d", "data-contextos"))
+            if not ok:
+                malos.append(f"{modulo} {k + 1}")
+            pg.click(".p-3d .p-c-cerrar")
+    control(not malos, f"3D: abrir y cerrar 40 veces sin error ({malos[:3]})")
+    control(ctxs == {"1"}, f"3D: un solo contexto WebGL para toda la página ({sorted(ctxs)})")
+    control(not errs, f"3D repetido: errores de JS {errs}")
+    ctx.close()
+
+
 def pc(b, base, cap):
-    ctx = b.new_context(viewport={"width": 1366, "height": 820})
+    ctx = contexto(b, viewport={"width": 1366, "height": 820})
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -1115,9 +1154,10 @@ def pc(b, base, cap):
     control(len(set(ys)) == 1, "PC: inicio con los cuatro módulos en una fila")
     control(not errs, f"PC: errores de JS {errs}")
     ctx.close()
-    # precio de la PRO (25-nov): 250 Bs en Bolivia, 20 USDT afuera; nombre «optiMAX Taller»
-    for zona, precio in (("America/La_Paz", "250 Bs"), ("America/Sao_Paulo", "20 USDT")):
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, timezone_id=zona)
+    # Precio de respaldo por región, independiente del precio que publique el bot.
+    for zona, precio in (("America/La_Paz", "200 Bs"), ("America/Sao_Paulo", "20 USDT")):
+        ctx = contexto(b, viewport={"width": 390, "height": 844}, timezone_id=zona)
+        ctx.route("**/pwa/precios", lambda ruta: ruta.abort())
         pg = ctx.new_page()
         pg.goto(base + "#portones")
         galeria_libre(pg)
@@ -1135,7 +1175,7 @@ def pc(b, base, cap):
 
 
 def pro(b, base, cap):
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
                         accept_downloads=True)
     pg = ctx.new_page()
     errs = []
@@ -1316,7 +1356,7 @@ def tarjeta(b, base):
     cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type",
             "access-control-allow-methods": "GET, POST, OPTIONS"}
     for habilitada in (False, True):
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+        ctx = contexto(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
                             timezone_id="America/Argentina/Buenos_Aires")
         pg = ctx.new_page()
         errs = []
@@ -1378,7 +1418,7 @@ def precios_bot(b, base):
     """El precio sale del bot (/pwa/precios); sin bot, el último guardado o el de precios.js."""
     cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type",
             "access-control-allow-methods": "GET, POST, OPTIONS"}
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, timezone_id="America/La_Paz")
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, timezone_id="America/La_Paz")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -1448,7 +1488,7 @@ def abrir_nesting(pg, ruta):
 def trabajos(b, base, pcdir, cap=None):
     import tempfile
     tmp = tempfile.mkdtemp(prefix="trabajos_")
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
                         accept_downloads=True)
     pg = ctx.new_page()
     errs = []
@@ -1633,7 +1673,7 @@ def imagenes_ok(pg):
 
 def galeria_demo(b, base, cap=None):
     """Modelos de reja y portón (27-nov) en la DEMO: galería al entrar; todos se usan (los portones con la lista con candado)."""
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -1677,6 +1717,8 @@ def galeria_demo(b, base, cap=None):
     control(pg.is_visible(".p-det-girar") and pg.is_visible("[data-acc=usar]"), "detalle DEMO reja: «Girar en 3D» y «Usar»")
     pg.click(".p-det-girar")
     pg.wait_for_selector(".p-3d[data-piezas]", timeout=15000)
+    control(pg.get_attribute(".p-3d", "data-entorno") == "Nada", "detalle: reja sin pared al abrir")
+    pg.click(".p-3d-entorno label:has-text('Pared')")
     control(int(pg.get_attribute(".p-3d", "data-piezas")) > 0 and pg.get_attribute(".p-3d", "data-entorno") == "Pared" and
             pg.locator(".p-3d .error-txt").count() == 0, "detalle: «Girar en 3D» de la reja con su pared")
     pg.click(".p-3d .p-c-cerrar")
@@ -1744,7 +1786,7 @@ def galeria_demo(b, base, cap=None):
 
 def galeria_pro(b, base, cap=None):
     """Modelos de reja y portón con la PRO: portones, 3D del modelo, aplicar conserva medidas, PC."""
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx = contexto(b, viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -1800,7 +1842,7 @@ def galeria_pro(b, base, cap=None):
     control(not errs, f"galería PRO: errores de JS {errs}")
     ctx.close()
     # PC: galería en 4 columnas, detalle al lado, barra arriba del formulario
-    ctx = b.new_context(viewport={"width": 1366, "height": 820})
+    ctx = contexto(b, viewport={"width": 1366, "height": 820})
     pg = ctx.new_page()
     pg.goto(base + "?pro=1#portones")
     pg.wait_for_selector("#p-galeria:not([hidden])")
@@ -1843,6 +1885,7 @@ def main():
             if os.path.isdir(os.path.join(RAIZ, "pro")):
                 hoja_portones(b, base, a.capturas)
                 galeria_pro(b, base, a.capturas)
+            tresd_repetido(b, base)
             pc(b, base, a.capturas)
             if os.path.isdir(os.path.join(RAIZ, "pro")):
                 pro(b, base, a.capturas)
