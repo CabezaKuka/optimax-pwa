@@ -5,6 +5,15 @@ import { generar } from "./presupuesto-pdf.js";
 const perfil="optimax.taller", borrador="optimax.partidas";
 const leer=(key,inicial)=>{try{return JSON.parse(localStorage.getItem(key)) ?? inicial;}catch{return inicial;}};
 const guardar=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+// Solo los datos comerciales configurados para este dispositivo.
+export function marcaTaller(){
+  const datos=leer(perfil,{});
+  const numero=String(datos.telefono || "").replace(/[ +()-]/g,"");
+  return {
+    telefono:/^\d{7,15}$/.test(numero) ? "+"+numero : "",
+    logo:typeof datos.logo==="string" && datos.logo.startsWith("data:image/jpeg;base64,") ? datos.logo : ""
+  };
+}
 const campos={taller:"Taller",responsable:"Responsable",telefono:"WhatsApp con código de país",direccion:"Dirección comercial",
   moneda:"Moneda",plazo:"Entrega",garantia:"Garantía",validez:"Validez",condiciones:"Condiciones",porcentaje:"Anticipo (%)"};
 const datos={numero:"Número",revision:"Versión",fecha:"Fecha",descripcion:"Descripción",

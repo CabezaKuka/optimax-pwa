@@ -43,6 +43,10 @@ def probar(b):
         p.wait_for_timeout(400)
         p.click('[data-dir="0"]')
         assert 0<int(p.input_value('.presenta input[type=range]'))<100
+    assert not p.locator(".presenta [data-video], .presenta [data-cotizar]").count()
+    p.click(".p-c-cerrar")
+    assert p.locator(".p-vista-titulo .vista-modos button").all_text_contents()==["Plano","3D","PDF","Video"]
+    p.screenshot(path=tmp/"botones74.png")
     p.evaluate("""()=>{
         Object.defineProperty(navigator,'canShare',{value:({files})=>files[0].type==='video/mp4',configurable:true});
         Object.defineProperty(navigator,'share',{value:async ({files})=>window.archivo=files[0],configurable:true});
@@ -50,6 +54,8 @@ def probar(b):
     p.click("[data-video]")
     p.click(".pelicula [data-salir]")
     p.wait_for_selector(".pelicula",state="detached")
+    p.click("#p-3d")
+    p.wait_for_selector("#p-visor canvas")
     p.click("[data-video]")
     p.wait_for_selector(".pelicula")
     for _ in range(60):
@@ -67,6 +73,7 @@ def probar(b):
     desc.value.save_as(tmp/"porton73.mp4")
     p.click(".pelicula [data-salir]")
     p.click("[data-cotizar]")
+    p.wait_for_selector(".comercial [name=venta]")
     assert p.locator(".comercial input[required]").count()==1
     p.fill(".comercial [name=venta]","450")
     p.screenshot(path=tmp/"rapido73.png")
@@ -114,11 +121,46 @@ def probar(b):
     p.click("#p-presentar")
     p.wait_for_selector(".presenta")
     assert "Marco Bronce" in p.inner_text(".presenta small")
+    p.click(".p-c-cerrar")
     p.click("[data-cotizar]")
     assert p.input_value(".comercial [name=taller]")=="Metalúrgica del Sur"
     p.click("[data-historial]")
     p.wait_for_selector("[data-lista] button")
     assert p.locator("[data-lista] button").count()==3
+    p.click(".comercial [data-salir]")
+    p.wait_for_selector(".comercial",state="detached")
+    p.click("#p-2d")
+    # Perfil de prueba. El logo se dibuja localmente para evitar datos reales.
+    p.evaluate("""()=>{
+        const c=document.createElement("canvas");c.width=280;c.height=100;
+        const g=c.getContext("2d");g.fillStyle="#075c58";g.fillRect(0,0,280,100);
+        g.fillStyle="white";g.font="bold 42px sans-serif";g.fillText("TALLER",55,64);
+        const perfil=JSON.parse(localStorage.getItem("optimax.taller"));
+        perfil.logo=c.toDataURL("image/jpeg");
+        localStorage.setItem("optimax.taller",JSON.stringify(perfil));
+    }""")
+    for opcion in ["ambos","logo","telefono","ninguno"]:
+        prueba= p.evaluate("""async opcion=>{
+          const {marcaTaller}=await import("./modulos/comercial.js");
+          const {rotulo}=await import("./modulos/video.js");
+          const datos=marcaTaller();
+          if(!datos.logo || datos.telefono!=="+59170000000") throw Error("Perfil incompleto");
+          if(["telefono","ninguno"].includes(opcion)) delete datos.logo;
+          if(["logo","ninguno"].includes(opcion)) delete datos.telefono;
+          const c=document.createElement("canvas");c.width=1280;c.height=720;
+          const g=c.getContext("2d"), textos=[], escribir=g.fillText.bind(g);
+          g.fillText=(s,x,y)=>{textos.push(s);escribir(s,x,y)};
+          (await rotulo(datos))(g,"Medidas","");
+          return [g.getImageData(30,30,1,1).data[3]>0,textos.some(s=>s.includes("WhatsApp"))];
+        }""",opcion)
+        assert prueba==[opcion in ("ambos","logo"),opcion in ("ambos","telefono")]
+    p.click("[data-video]")
+    p.wait_for_selector(".pelicula a",timeout=90000)
+    with p.expect_download() as desc:
+        p.click(".pelicula a")
+    desc.value.save_as(tmp/"porton74.mp4")
+    p.click(".pelicula [data-salir]")
+    assert p.get_attribute("#p-2d","aria-pressed")=="true"
     # Equipo sin WebGL, con reja estática.
     c.set_offline(False)
     z=c.new_page()
@@ -127,8 +169,7 @@ def probar(b):
       HTMLCanvasElement.prototype.getContext=function(k,...a){return k.startsWith("webgl")?null:get.call(this,k,...a)};""")
     z.goto(base+"#portones")
     z.wait_for_selector("#p-dibujo svg")
-    z.click("#p-presentar")
-    z.click("text=Presupuestar con elevación 2D")
+    z.click("[data-cotizar]")
     z.wait_for_selector(".comercial img")
     assert not errores,errores
     print("Presentación OK")

@@ -15,7 +15,7 @@ import { ponerContexto, abrirPro, PRECIO } from "../hoja-pro.js";
 import { abrirSalida, activarBoton, cerrarSalida } from "../salida.js";
 import { armarTrabajos } from "../trabajos.js";
 import { normalizar, elevacion } from "./presentacion.js";
-import { presupuesto } from "./comercial.js";
+import { presupuesto, marcaTaller } from "./comercial.js";
 import { abrir3D, cerrar3D } from "./portones3d.js";
 import { selectorVista } from "./visor3d.js";
 
@@ -405,6 +405,8 @@ const PLANTILLA = `
           <div class="vista-modos" role="group" aria-label="Vista del diseño">
             <button type="button" id="p-2d" aria-pressed="true">Plano</button>
             <button type="button" class="btn-3d" id="p-3d" aria-pressed="false">3D</button>
+            <button type="button" data-cotizar aria-label="Presupuesto PDF">PDF</button>
+            <button type="button" data-video aria-label="Generar video MP4">Video</button>
           </div>
         </div>
         <div id="p-plano" class="p-plano">
@@ -417,7 +419,7 @@ const PLANTILLA = `
         <p class="nota" id="p-elev-nota">Tocá una pieza para ver dónde va y su renglón en la lista.</p>
         </div>
         <div class="vista-3d" id="p-visor" hidden></div>
-        <button type="button" class="btn-sec" id="p-presentar">Presentación al cliente</button>
+        <button type="button" class="btn-sec" id="p-presentar">Acabados y apertura</button>
       </figure>
       <p class="nota p-aviso" id="p-avisos" hidden></p>
       <div class="p-candado" id="p-candado" hidden></div>
@@ -772,7 +774,13 @@ function armarEventos() {
   }
   $("#p-cotas").addEventListener("change", (e) => cambioCotas(e.target));
   $("#p-ampliar").addEventListener("click", abrirCompleta);
-  $("#p-presentar").onclick = () => {
+  const pdf = $("[data-cotizar]"), video = $("[data-video]");
+  $("#p-presentar").onclick = () => presentar();
+  pdf.onclick = () => presentar("pdf");
+  video.onclick = () => presentar("video");
+  async function presentar(accion) {
+    const vistaActual = $("#p-3d");
+    const volver = vistaActual.getAttribute("aria-pressed") === "true";
     clearTimeout(reloj);
     calcular(medirPendiente);
     medirPendiente = false;
@@ -784,14 +792,29 @@ function armarEventos() {
     $("#p-2d").click();
     const R = calc.resultados[0], it = est.item, opts = opciones3D(it);
     const cotizar = (imagen, a) => presupuesto({ R, it, opts, a, imagen, precio: calc.costos?.precio });
-    const sinWebGL = () => {
-      const a = normalizar(est.presentacion);
-      cotizar(elevacion(R, a), a);
-    };
-    abrir3D(R, perfiles(), { ...opts, visor: {sinWebGL}, presentacion: { a: est.presentacion, guardar: a => {
-      est.presentacion = normalizar(a); guardar();
-    }, cotizar } });
-  };
+    if (!accion) {
+      await abrir3D(R, perfiles(), { ...opts, presentacion: { a: est.presentacion, guardar: a => {
+        est.presentacion = normalizar(a); guardar();
+      } } });
+      return;
+    }
+    // Preparar la escena cerrada sin abrir controles ni cambiar el modo elegido.
+    const destino = document.createElement("div");
+    const a = normalizar(est.presentacion);
+    let acciones;
+    pdf.disabled = video.disabled = true;
+    try {
+      await abrir3D(R, perfiles(), { ...opts, visor: { destino, exportando:true },
+        presentacion: { a, preparar: funciones => { acciones = funciones; } } });
+      if (accion === "pdf") cotizar(acciones ? acciones.capturar() : elevacion(R,a), a);
+      else if (acciones) await acciones.filmar(marcaTaller());
+      else alert("No se pudo iniciar el 3D para generar el video. Probá el presupuesto PDF.");
+    } finally {
+      cerrar3D();
+      pdf.disabled = video.disabled = false;
+      if (volver && vistaActual.isConnected) vistaActual.click();
+    }
+  }
   vistas = selectorVista({
     plano: $("#p-2d"), boton3D: $("#p-3d"), dibujo: $("#p-plano"), destino: $("#p-visor"),
     abrir: (visor) => abrir3D(calc.resultados[0], perfiles(), { ...opciones3D(est.item), presentacion: { a: est.presentacion }, visor }),

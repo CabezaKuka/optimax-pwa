@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que ande sin internet. Al cambiar cualquier archivo, subir VERSION
 // (si no, los que ya la tienen siguen viendo la vieja hasta que se borre la caché).
-const VERSION = "optimax-pwa-73";
+const VERSION = "optimax-pwa-74";
 const ARCHIVOS = [
   "vendor/mp4-muxer.js", "modulos/video.js", "vendor/pdf-lib.min.js", "modulos/presupuesto-pdf.js", "modulos/presentacion.js", "modulos/propuesta.js", "modulos/comercial.js", "vendor/three.min.js",
   "./", "index.html", "app.css", "app.js", "analytics.js", "vista.js", "manifest.webmanifest",

@@ -64,7 +64,7 @@ export function selectorVista({ plano, boton3D, dibujo, destino, abrir }) {
  *   marca: texto de marca de agua sobre la vista (portones en la DEMO: «DEMO», 27-nov); no tapa los toques.
  */
 export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = false, fondo = "#eef1f4", entorno = null,
-  clase = "", pisoTextura = null, marca = "", destino = null, alCerrar = null, sinWebGL = null }) {
+  clase = "", pisoTextura = null, marca = "", destino = null, alCerrar = null, exportando = false }) {
   if (abierta) return;
   const capa = document.createElement("div");
   capa.className = `p-completa p-3d${destino ? " p-3d-integrado" : ""}${clase ? ` ${clase}` : ""}`;
@@ -109,18 +109,9 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   if (completa) capa.querySelector(".p-c-cerrar").focus();
   const lienzo = capa.querySelector(".p-3d-lienzo");
 
-  function alternativa() {
-    if (!sinWebGL || abierta !== est) return;
-    const b = document.createElement("button");
-    b.className = "btn-sec";
-    b.textContent = "Presupuestar con elevación 2D";
-    b.onclick = sinWebGL;
-    lienzo.append(b);
-  }
   let T;
   try { T = await import("../vendor/three.min.js"); } catch {
     if (abierta === est) lienzo.innerHTML = `<p class="error-txt">No se pudo cargar la vista 3D. Abrí la página con internet una vez para que quede guardada.</p>`;
-    alternativa();
     return;
   }
   if (abierta !== est) return;                            // la cerraron mientras cargaba
@@ -131,7 +122,6 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
       ? `<p class="error-txt">Brave está bloqueando la vista 3D: tocá el león, al lado de la dirección, apagá los escudos
         para este sitio y recargá la página.</p>`
       : `<p class="error-txt">Este equipo no puede mostrar 3D (WebGL).</p>`;
-    alternativa();
     return;
   }
   lienzo.innerHTML = "";
@@ -139,7 +129,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   lienzo.append(ren.domElement);
 
   const escena = new T.Scene();
-  if (!destino) escena.background = new T.Color(fondo);
+  if (!destino || exportando) escena.background = new T.Color(fondo);
   escena.add(new T.HemisphereLight("#ffffff", "#bec3c7", 2.4));
   const sol = new T.DirectionalLight("#ffffff", 2.2);
   sol.position.set(0.6, 1, 0.9);
@@ -237,7 +227,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   lienzo.addEventListener("pointerdown", () => { girando = false; });
   let filmando=false;
   const vida=new AbortController();
-  async function filmar(tipo,[w,h],a,aplicar){
+  async function filmar(tipo,[w,h],a,aplicar,taller){
     if(filmando) return;
     filmando=true;
     obs.disconnect();
@@ -262,7 +252,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
       if(!vivo) return;
       ren.setPixelRatio(1);
       ren.setSize(1280,720,false);
-      await video({tipo,medidas:w+" × "+h+" mm",marca,render,signal:vida.signal});
+      await video({tipo,medidas:w+" × "+h+" mm",marca,render,taller,signal:vida.signal});
     }catch(e){if(vivo) alert("No se pudo preparar el video. Volvé a abrir el visor.");}
     finally{
       filmando=false;

@@ -25,7 +25,7 @@ export function posicion(tipo, h, i, a, t, vano) {
   const der = tipo === "batiente_2" ? i === 1 : a.derecha;
   return [der ? x+w : x, 0, (der ? -1 : 1)*(a.fuera ? -1 : 1)*t*Math.PI/2];
 }
-export function controles({T, basura, grupo, R, tipo, mats, originales, a, guardar, cotizar}) {
+export function controles({T, basura, grupo, R, tipo, mats, originales, a, guardar, preparar}) {
   const hojas = R.hojas.map(() => new T.Group());
   for (const g of hojas) grupo.add(g);
   const bases = hojas.map(g=>{ const b=new T.Group(); g.add(b); return b; });
@@ -57,6 +57,7 @@ export function controles({T, basura, grupo, R, tipo, mats, originales, a, guard
   }
   function montar(capa,capturar,filmar) {
     pintar();
+    preparar?.({capturar, filmar: taller => filmar(tipo,R.vano,a,v=>{t=v;mover();},taller)});
     if (!guardar) return;
     const div=document.createElement("div");
     div.className="presenta";
@@ -71,7 +72,7 @@ export function controles({T, basura, grupo, R, tipo, mats, originales, a, guard
       <input type="range" min="0" max="100" value="0" aria-label="Apertura"><output>0%</output></div>
       <div class="pr-fila">${tipo!=="batiente_2" ? '<label><input type="checkbox" data-lado> '+(tipo==="corredizo"?"Corre a la derecha":"Bisagra derecha")+'</label>' : ""}
       ${tipo!=="corredizo" ? '<label><input type="checkbox" data-fuera> Hacia fuera</label>' : ""}</div>`}
-      ${cotizar ? '<div class="pr-fila"><button data-cotizar>Presupuesto PDF</button><button data-video>Generar video MP4</button></div>' : ""}`;
+`;
     capa.querySelector(".p-3d-ayuda").hidden=true;
     capa.append(div);
     const $=s=>div.querySelector(s);
@@ -107,17 +108,6 @@ export function controles({T, basura, grupo, R, tipo, mats, originales, a, guard
     function actualizar(){ mover(); slider.value=Math.round(100*t); $("output").value=slider.value+"%"; }
     for(const btn of div.querySelectorAll("[data-dir]")) btn.onclick=()=>{sentido=Number(btn.dataset.dir);};
     if(slider) slider.oninput=()=>{sentido=0;t=slider.value/100; actualizar();};
-    if(cotizar) $("[data-video]").onclick=async()=>{
-      sentido=0;
-      const anterior=t;
-      $("[data-video]").disabled=true;
-      try{
-        await filmar(tipo,R.vano,a,v=>{ t=v; mover(); });
-      }finally{t=anterior;mover();$("[data-video]").disabled=false;}
-    };
-    if(cotizar) $("[data-cotizar]").onclick=()=>{
-      sentido=0; t=0; if(slider) actualizar(); cotizar(capturar(),a);
-    };
     return ms=>{
       if(sentido){
         t=Math.max(0,Math.min(1,t+sentido*Math.min(80,ms-anterior)/2300));

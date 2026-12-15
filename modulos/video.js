@@ -78,7 +78,34 @@ async function grabar(canvas,dibujar,estado,signal){
   }
 }
 
-export async function video({tipo,medidas,marca,render,signal}){
+export async function rotulo({logo,telefono}={}){
+  let img;
+  if(logo){
+    const imagen=new Image();
+    imagen.src=logo;
+    try{await imagen.decode(); img=imagen;}catch{ /* Un logo dañado no bloquea el video. */ }
+  }
+  return (g,medidas,marca)=>{
+    g.fillStyle="#102631";g.fillRect(0,alto-58,ancho,58);
+    g.fillStyle="white";g.font="600 24px system-ui";
+    g.fillText(medidas,32,alto-20);
+    if(marca) g.fillText(marca,ancho-126,alto-20);
+    if(telefono){
+      g.save();
+      g.textAlign="right";
+      g.fillText("WhatsApp  "+telefono,ancho-(marca?168:32),alto-20);
+      g.restore();
+    }
+    if(img){
+      const escala=Math.min(164/img.width,76/img.height);
+      const w=Math.round(img.width*escala), h=Math.round(img.height*escala);
+      g.fillStyle="white";g.fillRect(20,20,w+16,h+16);
+      g.drawImage(img,28,28,w,h);
+    }
+  };
+}
+
+export async function video({tipo,medidas,marca,render,signal,taller}){
   const d=document.createElement("dialog");
   d.className="comercial pelicula";
   d.innerHTML=`<h2>Video del diseño</h2><canvas width="1280" height="720"></canvas>
@@ -99,15 +126,15 @@ export async function video({tipo,medidas,marca,render,signal}){
   signal.addEventListener("abort",cerrar,{once:true});
   d.onclose=cerrar; salir.onclick=()=>d.close();
   document.body.append(d); d.showModal();
+  let pintar;
   function dibujar(t){
     const origen=render(toma(t,tipo));
     g.drawImage(origen,0,0,ancho,alto);
-    g.fillStyle="#102631";g.fillRect(0,alto-58,ancho,58);
-    g.fillStyle="white";g.font="600 24px system-ui";
-    g.fillText(medidas,32,alto-20);
-    if(marca) g.fillText(marca,ancho-126,alto-20);
+    pintar(g,medidas,marca);
   }
   try{
+    pintar=await rotulo(taller);
+    control.signal.throwIfAborted();
     const blob=await codificar(canvas,dibujar,t=>{
       progreso.value=t;
       estado.textContent="Generando MP4 · "+Math.min(99,Math.floor(t*100/duracion))+" % · Mantené esta ventana abierta";
@@ -129,5 +156,8 @@ export async function video({tipo,medidas,marca,render,signal}){
     }else estado.textContent+=" · Descargalo y adjuntalo en WhatsApp.";
   }catch(e){
     if(!control.signal.aborted) estado.textContent=e.message || "No se pudo crear el video.";
-  }finally{progreso.hidden=true;salir.textContent="Cerrar";}
+  }finally{
+    progreso.hidden=true;salir.textContent="Cerrar";
+    signal.removeEventListener("abort",cerrar);
+  }
 }

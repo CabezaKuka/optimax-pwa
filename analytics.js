@@ -1,6 +1,6 @@
 // Estadísticas de producto: cinco eventos, sin medidas ni datos de licencia.
 import { SERVIDOR } from "./licencia-config.js";
-const VERSION = "73", INACTIVIDAD = 30*60*1000;
+const VERSION = "74", INACTIVIDAD = 30*60*1000;
 const endpoint = SERVIDOR.replace(/\/$/,"")+"/api/analytics/events";
 const MODULOS = new Set(["chapa","portones","barras","guillotina"]);
 const EVENTOS = new Set(["app_open","module_open","design_generated","pro_click","checkout_open"]);

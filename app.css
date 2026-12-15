@@ -1257,7 +1257,12 @@ html[data-nav="atras"]::view-transition-new(pantalla) { animation-name: nav-entr
 .comercial strong,.comercial a { display:block; margin:14px 0; }
 .comercial [role=alert] { color:#9e4216; }
 
-.presenta .pr-fila [data-video] { background:#06675d; color:white; }
+.p-vista-titulo { flex-wrap:wrap; }
+.p-vista-titulo .vista-modos { margin-left:auto; max-width:100%; }
+.p-vista-titulo .vista-modos button { padding-inline:10px; }
+.p-vista-titulo .vista-modos [data-cotizar],
+.p-vista-titulo .vista-modos [data-video] { background:#06675d; color:white; }
+.p-vista-titulo .vista-modos:has(#p-3d[hidden]) { display:none; }
 .pelicula canvas, .pelicula video { width:100%; border-radius:10px; }
 .pelicula progress { width:100%; accent-color:#06675d; }
 .pelicula [hidden] { display:none; }
