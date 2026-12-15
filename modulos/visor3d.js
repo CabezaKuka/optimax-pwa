@@ -235,6 +235,40 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   capa.querySelector(".p-3d-frente").addEventListener("click", () => { girando = false; vista(0, 0); });
   capa.querySelector(".p-3d-girar").addEventListener("click", () => { girando = !girando; });
   lienzo.addEventListener("pointerdown", () => { girando = false; });
+  let filmando=false;
+  const vida=new AbortController();
+  async function filmar(tipo,[w,h],a,aplicar){
+    if(filmando) return;
+    filmando=true;
+    obs.disconnect();
+    const cine=new T.PerspectiveCamera(35,16/9,1,400000);
+    const tamaño=ren.getPixelRatio();
+    const render=({apertura,giro,altura})=>{
+      if(ren.getContext().isContextLost()) throw Error("Se perdió el 3D. Cerrá y volvé a abrir la vista.");
+      aplicar(apertura);
+      const corre=tipo==="corredizo", una=tipo==="batiente_1";
+      const x=w/2+(corre ? (a.derecha?1:-1)*w*.49*apertura : 0);
+      const lateral=corre ? w*(1+1.18*apertura) : w;
+      const avance=una ? w : tipo==="batiente_2" ? w*.52 : 0;
+      const distancia=Math.max(h*.78,lateral*.39)/Math.tan(35*Math.PI/360)+avance*apertura*(a.fuera ? 1 : .22);
+      const ang=giro*Math.PI/180*(a.derecha?-1:1), el=altura*Math.PI/180;
+      cine.position.set(x+distancia*Math.sin(ang)*Math.cos(el),h*.46+distancia*Math.sin(el),distancia*Math.cos(ang)*Math.cos(el));
+      cine.lookAt(x,h*.46,0);
+      ren.render(escena,cine);
+      return ren.domElement;
+    };
+    try{
+      const {video}=await import("./video.js");
+      if(!vivo) return;
+      ren.setPixelRatio(1);
+      ren.setSize(1280,720,false);
+      await video({tipo,medidas:w+" × "+h+" mm",marca,render,signal:vida.signal});
+    }catch(e){if(vivo) alert("No se pudo preparar el video. Volvé a abrir el visor.");}
+    finally{
+      filmando=false;
+      if(vivo){ ren.setPixelRatio(tamaño); medir(); obs.observe(lienzo); }
+    }
+  }
   const actualizar = res.montar?.(capa, () => {
     girando = false;
     ctl.autoRotate = false;
@@ -249,9 +283,10 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
       medir();
       vista(...inicial);
     }
-  });
+  }, filmar);
   const cuadro = (ms) => {
     if (!vivo) return;
+    if(filmando){requestAnimationFrame(cuadro);return;}
     actualizar?.(ms);
     if (girando) { ctl.autoRotate = true; ctl.autoRotateSpeed = 2; } else ctl.autoRotate = false;
     ctl.update();
@@ -272,6 +307,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   }
   est.cerrar = () => {
     vivo = false;
+    vida.abort();
     obs.disconnect();
     ctl.dispose();
     for (const b of basura) b.dispose();

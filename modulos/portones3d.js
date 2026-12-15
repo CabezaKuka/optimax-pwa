@@ -188,7 +188,7 @@ function eje(pts) {
  * perfiles = {nombre: Perfil}; opts.piso = true para dibujar el piso (portones; la reja de ventana va en la pared).
  */
 export async function abrir3D(R, perfiles, { espChapa = 1.5, piso = false, pasantes = false, travAtras = false,
-  relleno = "", cruce = "cruzadas", chapaTrav = "atras", tipo = "", sobrepuesta = false, demo = false, presentacion = {}, visual = null, visor = {} } = {}) {
+  relleno = "", cruce = "cruzadas", chapaTrav = "atras", tipo = "", sobrepuesta = false, demo = false, presentacion = {}, visor = {} } = {}) {
   let zAdelante = 20, zAtras = -20;
   const reja = tipo === "reja_ventana";
   const entorno = piso || reja ? {
@@ -259,7 +259,7 @@ export async function abrir3D(R, perfiles, { espChapa = 1.5, piso = false, pasan
       basura.push(geo, ed);
       panel.bases[hoja].add(m, new T.LineSegments(ed, lineas));
     };
-    const { piezas: lista, n, aviso } = visual || piezas3D(R, perfiles, { espChapa, pasantes, travAtras, relleno, cruce, chapaTrav });
+    const { piezas: lista, n, aviso } = piezas3D(R, perfiles, { espChapa, pasantes, travAtras, relleno, cruce, chapaTrav });
     zAdelante = Math.max(0, ...lista.map((pz) => (pz.tipo === "cilindro" ? pz.z + pz.d / 2 : pz.z1)));
     zAtras = Math.min(0, ...lista.map((pz) => (pz.tipo === "cilindro" ? pz.z - pz.d / 2 : pz.z0)));
     const Y = new T.Vector3(0, 1, 0);

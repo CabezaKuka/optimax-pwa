@@ -1,8 +1,8 @@
 // Service worker: guarda la app para que ande sin internet. Al cambiar cualquier archivo, subir VERSION
 // (si no, los que ya la tienen siguen viendo la vieja hasta que se borre la caché).
-const VERSION = "optimax-pwa-72";
+const VERSION = "optimax-pwa-73";
 const ARCHIVOS = [
-  "vendor/qrcode.js", "vendor/pdf-lib.min.js", "modulos/presupuesto-pdf.js", "modulos/presentacion.js", "modulos/propuesta.js", "modulos/comercial.js", "ver.html", "vendor/three.min.js",
+  "vendor/mp4-muxer.js", "modulos/video.js", "vendor/pdf-lib.min.js", "modulos/presupuesto-pdf.js", "modulos/presentacion.js", "modulos/propuesta.js", "modulos/comercial.js", "vendor/three.min.js",
   "./", "index.html", "app.css", "app.js", "analytics.js", "vista.js", "manifest.webmanifest",
   "modulos.js", "inicio.js", "hoja-gesto.js", "instalar.js", "iconos.js", "licencia.js", "licencia-config.js", "vendor/ed25519.js", "hoja-pro.js", "pago-config.js", "precios.js", "salida.js", "trabajos.js", "modulos/chapa.js", "modulos/barras.js", "barras/motor.js",
   "modulos/guillotina.js", "guillotina/motor.js", "modulos/portones.js", "modulos/portones3d.js", "modulos/texturas3d.js", "modulos/visor3d.js", "modulos/chapa3d.js", "portones/motor.js", "portones/modelos.js", "barras/trabajador.js",

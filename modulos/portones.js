@@ -16,7 +16,7 @@ import { abrirSalida, activarBoton, cerrarSalida } from "../salida.js";
 import { armarTrabajos } from "../trabajos.js";
 import { normalizar, elevacion } from "./presentacion.js";
 import { presupuesto } from "./comercial.js";
-import { abrir3D, cerrar3D, piezas3D } from "./portones3d.js";
+import { abrir3D, cerrar3D } from "./portones3d.js";
 import { selectorVista } from "./visor3d.js";
 
 const CLAVE = "optimax-portones";
@@ -783,7 +783,7 @@ function armarEventos() {
       " elementos. Solo está cargado el primero. ¿Presentar únicamente este diseño?")) return;
     $("#p-2d").click();
     const R = calc.resultados[0], it = est.item, opts = opciones3D(it);
-    const cotizar = (imagen, a) => presupuesto({ R, it, opts, a, imagen, precio: calc.costos?.precio, piezas: piezas3D(R, perfiles(), opts).piezas });
+    const cotizar = (imagen, a) => presupuesto({ R, it, opts, a, imagen, precio: calc.costos?.precio });
     const sinWebGL = () => {
       const a = normalizar(est.presentacion);
       cotizar(elevacion(R, a), a);

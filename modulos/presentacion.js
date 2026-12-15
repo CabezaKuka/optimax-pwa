@@ -25,7 +25,7 @@ export function posicion(tipo, h, i, a, t, vano) {
   const der = tipo === "batiente_2" ? i === 1 : a.derecha;
   return [der ? x+w : x, 0, (der ? -1 : 1)*(a.fuera ? -1 : 1)*t*Math.PI/2];
 }
-export function controles({T, basura, grupo, R, tipo, mats, originales, a, guardar, cliente, cotizar}) {
+export function controles({T, basura, grupo, R, tipo, mats, originales, a, guardar, cotizar}) {
   const hojas = R.hojas.map(() => new T.Group());
   for (const g of hojas) grupo.add(g);
   const bases = hojas.map(g=>{ const b=new T.Group(); g.add(b); return b; });
@@ -55,35 +55,35 @@ export function controles({T, basura, grupo, R, tipo, mats, originales, a, guard
       [m.roughness,m.metalness]=especial ? especial.slice(1) : v ? brillo[v[1]] : [.42,.25];
     }
   }
-  function montar(capa,capturar) {
+  function montar(capa,capturar,filmar) {
     pintar();
-    if (!guardar && !cliente) return;
+    if (!guardar) return;
     const div=document.createElement("div");
     div.className="presenta";
     const opciones = arr=>arr.map(k=>"<option>"+k+"</option>").join("");
     div.innerHTML=`<div class="pr-fila">
-      ${cliente ? "" : '<select aria-label="Componente"><option value="">Todo</option>'+keys().map(k=>'<option value="'+k+'">'+capas[k]+'</option>').join("")+'</select>'}
-      <select aria-label="Color o material"><option value="">Original</option>${opciones(cliente || Object.keys(colores))}</select>
-      ${cliente ? "" : '<select aria-label="Acabado">'+opciones(Object.keys(brillo))+'</select>'}
+      <select aria-label="Componente"><option value="">Todo</option>${keys().map(k=>'<option value="'+k+'">'+capas[k]+'</option>').join("")}</select>
+      <select aria-label="Color o material"><option value="">Original</option>${opciones(Object.keys(colores))}</select>
+      <select aria-label="Acabado">${opciones(Object.keys(brillo))}</select>
       <button type="button" data-reset>Restablecer</button></div>
       <small></small>
       ${tipo==="reja_ventana" ? "" : `<div class="pr-fila"><button data-dir="1">Abrir</button><button data-dir="0">Pausa</button><button data-dir="-1">Cerrar hoja</button>
       <input type="range" min="0" max="100" value="0" aria-label="Apertura"><output>0%</output></div>
-      <div class="pr-fila">${!cliente && tipo!=="batiente_2" ? '<label><input type="checkbox" data-lado> '+(tipo==="corredizo"?"Corre a la derecha":"Bisagra derecha")+'</label>' : ""}
-      ${!cliente && tipo!=="corredizo" ? '<label><input type="checkbox" data-fuera> Hacia fuera</label>' : ""}</div>`}
-      ${cotizar ? '<button class="btn-prim" data-cotizar>Crear presupuesto y compartir</button>' : ""}`;
+      <div class="pr-fila">${tipo!=="batiente_2" ? '<label><input type="checkbox" data-lado> '+(tipo==="corredizo"?"Corre a la derecha":"Bisagra derecha")+'</label>' : ""}
+      ${tipo!=="corredizo" ? '<label><input type="checkbox" data-fuera> Hacia fuera</label>' : ""}</div>`}
+      ${cotizar ? '<div class="pr-fila"><button data-cotizar>Presupuesto PDF</button><button data-video>Generar video MP4</button></div>' : ""}`;
     capa.querySelector(".p-3d-ayuda").hidden=true;
     capa.append(div);
-    const $=s=>div.querySelector(s), original=normalizar(a);
+    const $=s=>div.querySelector(s);
     const color=$('[aria-label="Color o material"]'), acabadoSel=$('[aria-label="Acabado"]'), parte=$('[aria-label="Componente"]');
     function mostrar(){
       if(acabadoSel) acabadoSel.disabled=!color.value || !!especiales[color.value];
       $("small").textContent=acabado(a)+" · Color aproximado";
-      if(cliente) capa.dataset.variante=color.value;
+
     }
     function leer(){
       const v=a[parte?.value || keys()[0]];
-      color.value=cliente ? "" : v?.[0] || "";
+      color.value=v?.[0] || "";
       if(acabadoSel) acabadoSel.value=v?.[1] || "Mate";
       mostrar();
     }
@@ -92,7 +92,7 @@ export function controles({T, basura, grupo, R, tipo, mats, originales, a, guard
     function aplicar(){
       for(const k of parte?.value ? [parte.value] : keys()){
         if(color.value) a[k]=[color.value,acabadoSel?.value || original[k]?.[1] || "Mate"];
-        else if(cliente && original[k]) a[k]=original[k]; else delete a[k];
+        else delete a[k];
       }
       pintar(); mostrar(); guardar?.(a);
     }
@@ -107,6 +107,14 @@ export function controles({T, basura, grupo, R, tipo, mats, originales, a, guard
     function actualizar(){ mover(); slider.value=Math.round(100*t); $("output").value=slider.value+"%"; }
     for(const btn of div.querySelectorAll("[data-dir]")) btn.onclick=()=>{sentido=Number(btn.dataset.dir);};
     if(slider) slider.oninput=()=>{sentido=0;t=slider.value/100; actualizar();};
+    if(cotizar) $("[data-video]").onclick=async()=>{
+      sentido=0;
+      const anterior=t;
+      $("[data-video]").disabled=true;
+      try{
+        await filmar(tipo,R.vano,a,v=>{ t=v; mover(); });
+      }finally{t=anterior;mover();$("[data-video]").disabled=false;}
+    };
     if(cotizar) $("[data-cotizar]").onclick=()=>{
       sentido=0; t=0; if(slider) actualizar(); cotizar(capturar(),a);
     };

@@ -1,9 +1,10 @@
+import { toma } from "../modulos/video.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { calcular, perfilesDe } from "../portones/motor.js";
 import { piezas3D } from "../modulos/portones3d.js";
 import { posicion, normalizar } from "../modulos/presentacion.js";
-import { publica, totales, enlace, decodificar } from "../modulos/propuesta.js";
+import { totales } from "../modulos/propuesta.js";
 const ref=JSON.parse(readFileSync(new URL("casos_portones.json",import.meta.url)));
 const perfiles=perfilesDe(ref.materiales);
 const tipos=new Set(), casos=[];
@@ -49,6 +50,14 @@ for(const c of ref.casos){
   }
 }
 assert.equal(tipos.size,4);
+for(const tipo of tipos){
+  assert.deepEqual(toma(0,tipo),toma(15,tipo));
+  assert.equal(toma(10,tipo).apertura,tipo==="reja_ventana"?0:1);
+  for(let i=0;i<360;i++){
+    const {apertura,giro}=toma(i/24,tipo);
+    assert(apertura>=0 && apertura<=1 && Number.isFinite(giro));
+  }
+}
 const p={v:1,opciones:["Azul"],taller:"Taller",responsable:"",telefono:"59170000000",direccion:"",
   moneda:"Bs",numero:"123",revision:"1",fecha:"2026-12-15",plazo:"7 días",garantia:"",validez:"",condiciones:"",
   cliente:"SECRETO",licencia:"SECRETO",margen:"SECRETO",instalacion:350,transporte:150,descuento:0,porcentaje:50};
@@ -56,18 +65,6 @@ casos.sort((a,b)=>a.piezas.length-b.piezas.length);
 p.items=[casos[0]];
 assert.deepEqual(totales(p),{total:4000,anticipo:2000,saldo:2000});
 assert.throws(()=>totales({...p,porcentaje:101}));
-assert.throws(()=>publica({...p,v:2}));
-assert.throws(()=>publica({...p,items:[{...p.items[0],vano:[Infinity,10]}]}));
-assert.throws(()=>publica({...p,items:[{...p.items[0],piezas:Array(1501).fill({})}]}));
-assert.throws(()=>publica({...p,items:[{...p.items[0],piezas:[{...p.items[0].piezas[0],hoja:10}]}]}));
-for(const hash of ["*", "A".repeat(8000),"xxxx"]) await assert.rejects(()=>decodificar(hash));
-const url=await enlace(p);
-const obj=await decodificar(url.split("#")[1]);
-assert(!JSON.stringify(obj).includes("SECRETO"));
-assert.deepEqual(obj,publica(p));
 p.items.push(casos.at(-1));
 assert.equal(totales(p).total,7500);
-console.log(casos.length,"diseños ·",tipos.size,"tipos · enlace simple",url.length);
-try { console.log("Enlace múltiple",(await enlace(p)).length); }
-catch(e){assert.match(e.message,/PDF/); console.log(e.message);}
-console.log("OK");
+console.log(casos.length,"diseños ·",tipos.size,"tipos · OK");

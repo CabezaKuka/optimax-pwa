@@ -43,21 +43,51 @@ def probar(b):
         p.wait_for_timeout(400)
         p.click('[data-dir="0"]')
         assert 0<int(p.input_value('.presenta input[type=range]'))<100
+    p.evaluate("""()=>{
+        Object.defineProperty(navigator,'canShare',{value:({files})=>files[0].type==='video/mp4',configurable:true});
+        Object.defineProperty(navigator,'share',{value:async ({files})=>window.archivo=files[0],configurable:true});
+    }""")
+    p.click("[data-video]")
+    p.click(".pelicula [data-salir]")
+    p.wait_for_selector(".pelicula",state="detached")
+    p.click("[data-video]")
+    p.wait_for_selector(".pelicula")
+    for _ in range(60):
+        if p.locator(".pelicula progress").is_hidden():
+            break
+        print(p.inner_text(".pelicula p"),flush=True)
+        p.wait_for_timeout(5000)
+    print("Video",p.inner_text(".pelicula p"),errores)
+    p.wait_for_function("""()=>document.querySelector('.pelicula video').readyState>=2""")
+    p.click(".pelicula [data-enviar]")
+    assert p.evaluate("archivo.type==='video/mp4' && archivo.size>0 && archivo.name.endsWith('.mp4')")
+    p.evaluate("delete navigator.share; delete navigator.canShare")
+    with p.expect_download() as desc:
+        p.click(".pelicula a")
+    desc.value.save_as(tmp/"porton73.mp4")
+    p.click(".pelicula [data-salir]")
     p.click("[data-cotizar]")
+    assert p.locator(".comercial input[required]").count()==1
+    p.fill(".comercial [name=venta]","450")
+    p.screenshot(path=tmp/"rapido73.png")
+    p.click(".comercial .btn-prim")
+    p.wait_for_selector("[data-pdf]")
+    assert not p.locator(".comercial a[href]").count()
+    p.click("[data-volver]")
+    p.click("[data-taller] summary")
+    p.fill(".comercial [name=taller]","Metalúrgica del Sur")
+    p.click(".comercial [data-salir]")
+    p.click("[data-cotizar]")
+    assert p.input_value(".comercial [name=taller]")=="Metalúrgica del Sur"
+    p.click("[data-taller] summary")
+    p.click("[data-ajustes] summary")
     for k,v in dict(taller="Metalúrgica del Sur",telefono="59170000000",cliente="Cliente de prueba",plazo="7 días",
                     garantia="12 meses",validez="15 días",venta="3500",instalacion="350",transporte="150",porcentaje="50").items():
         p.fill(".comercial [name="+k+"]",v)
-    p.click(".comercial details:last-of-type summary")
-    p.locator('[data-color][value=Blanco]').check()
-    p.locator('[data-color][value=Corten]').check()
     p.click(".comercial .btn-prim")
     p.wait_for_selector("[data-pdf]")
     p.wait_for_timeout(300)
     print("Aviso:",p.locator(".comercial [role=alert]").text_content(),errores)
-    url=p.locator(".comercial a").first.get_attribute("href")
-    print("Longitud",len(url or ""))
-    (tmp/"porton72.url.txt").write_text(url,encoding="ascii")
-    p.check("[data-incluir] input")
     p.click("[data-pdf]")
     p.click("#s-armar")
     p.wait_for_timeout(650)
@@ -65,24 +95,6 @@ def probar(b):
     with p.expect_download() as descarga:
         p.click("#s-descargar")
     descarga.value.save_as(tmp/"porton72.pdf")
-    assert url
-    q=b.new_page()
-    q.set_default_timeout(5000)
-    q.on("pageerror",lambda e:errores.append(str(e)))
-    q.goto(url)
-    q.wait_for_selector("#cliente button")
-    assert "4000.00" in q.inner_text("main") and "2000.00" in q.inner_text("main")
-    q.click("#cliente button")
-    q.wait_for_selector(".presenta")
-    assert "Madera clara" in q.inner_text(".presenta small")
-    q.select_option('[aria-label="Color o material"]',"Corten")
-    assert "Corten" in q.inner_text(".presenta small")
-    q.select_option('[aria-label="Color o material"]',"Blanco")
-    q.click(".p-c-cerrar")
-    assert "Blanco" in q.locator("main a").last.get_attribute("href")
-    q.goto(base+"ver.html#roto")
-    q.reload()
-    q.wait_for_selector("text=No se pudo abrir")
     p.keyboard.press("Escape")
     p.click("[data-volver]")
     p.click("[data-agregar]")
@@ -103,9 +115,10 @@ def probar(b):
     p.wait_for_selector(".presenta")
     assert "Marco Bronce" in p.inner_text(".presenta small")
     p.click("[data-cotizar]")
+    assert p.input_value(".comercial [name=taller]")=="Metalúrgica del Sur"
     p.click("[data-historial]")
     p.wait_for_selector("[data-lista] button")
-    assert p.locator("[data-lista] button").count()==2
+    assert p.locator("[data-lista] button").count()==3
     # Equipo sin WebGL, con reja estática.
     c.set_offline(False)
     z=c.new_page()
