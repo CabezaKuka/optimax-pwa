@@ -895,7 +895,9 @@ export function generar(it, perfiles) {
   const hojas = def.hojas(it);
   for (const [x0, y0, W, H, nombre] of hojas) {
     if (W <= 0 || H <= 0) throw new Error("las holguras dejan la hoja sin tamaño");
+    const inicio = R.formas.length;
     hoja(x0, y0, W, H, it, pm, pr, nombre, R, nombre === "Hoja der.", pt);
+    (R.hojaPorForma ||= []).push(...Array(R.formas.length - inicio).fill(R.hojas.length - 1));
   }
   R.herrajes.push(...def.herrajes(it, hojas));
   cotas(R, it, pm.a);

@@ -145,3 +145,44 @@ export function texturaAdoquin(T) {
   }
   return textura(T, cv);
 }
+
+// Muestras locales en luz neutra. El patrón es periódico para no dejar juntas.
+export const especiales = {
+  "Madera clara": ["#c79256", .68, .04],
+  "Madera oscura": ["#724226", .58, .05],
+  "Corten": ["#a04e2a", .9, .18],
+  "Galvanizado": ["#b7c1c6", .49, .38]
+};
+export function texturaAcabado(T, nombre) {
+  const cv=document.createElement("canvas"), n=512, r=azar(721);
+  cv.width=cv.height=n;
+  const g=cv.getContext("2d"), [tono]=especiales[nombre];
+  g.fillStyle=tono; g.fillRect(0,0,n,n);
+  const pixels=g.getImageData(0,0,n,n), d=pixels.data;
+  const campo=Float32Array.from({length:65536},()=>r()-.5);
+  const punto=(x,y,m)=>campo[(x%m)+256*(y%m)];
+  function ruido(x,y,m) {
+    const u=x*m/n,v=y*m/n,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+    return (1-b)*((1-a)*punto(i,j,m)+a*punto(i+1,j,m))+
+      b*((1-a)*punto(i,j+1,m)+a*punto(i+1,j+1,m));
+  }
+  const madera=nombre.startsWith("Madera"), zinc=nombre==="Galvanizado";
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    const i=4*(x+n*y), base=ruido(x,y,4);
+    let v;
+    if(madera){
+      const veta=2*Math.PI*(x*32/n+.65*base+.18*Math.sin(2*Math.PI*y/n));
+      v=24*base+11*Math.sin(veta)+6*Math.sin(4*veta)+12*(r()-.5);
+    } else if(zinc){
+      const u=Math.floor(x/16),w=Math.floor(y/16);
+      const faceta=x%16+y%16<16 ? punto(u,w,32) : punto(w,u,32);
+      v=20*base+38*faceta+16*(r()-.5);
+    } else {
+      v=69*base+48*ruido(x,y,11)+40*ruido(x,y,45)+39*(r()-.5);
+      d[i+1]+=v*.22;
+    }
+    for(let c=0;c<3;c++) d[i+c]+=v;
+  }
+  g.putImageData(pixels,0,0);
+  return textura(T,cv);
+}

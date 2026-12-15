@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Propuesta de taller · optiMAX</title><link rel="stylesheet" href="app.css"></head>
+<body class="propuesta"><main id="cliente"><p>Cargando propuesta…</p></main>
+<script type="module">
+import { decodificar, detalle } from "./modulos/propuesta.js";
+import { abrir3D } from "./modulos/portones3d.js";
+import { acabado } from "./modulos/presentacion.js";
+const main=document.querySelector("main");
+function poner(tag,s){
+  const el=document.createElement(tag);
+  el.textContent=s; main.append(el); return el;
+}
+try {
+  const p=await decodificar(location.hash.slice(1));
+  main.replaceChildren();
+  poner("small","PRESUPUESTO "+p.numero+"  /  v"+p.revision+"  ·  "+p.fecha);
+  poner("h1",p.taller);
+  poner("p",[p.responsable,p.telefono,p.direccion].filter(Boolean).join(" · "));
+  const importe=n=>p.moneda+" "+n.toFixed(2);
+  const variantes=p.items.map(it=>acabado(it.a));
+  for(const [i,it] of p.items.entries()){
+    poner("hr","");
+    poner("h3",detalle(it));
+    poner("p",it.descripcion+" · "+importe(it.venta));
+    const variante=poner("p","");
+    const ver=poner("button","Ver diseño en 3D");
+    ver.className="btn-prim";
+    ver.onclick=async ()=>{
+      let capa;
+      await abrir3D({vano:it.vano,hojas:it.hojas},{},{
+        tipo:it.tipo, piso:it.tipo!=="reja_ventana", sobrepuesta:it.sobrepuesta,demo:it.demo,
+        visual:{piezas:it.piezas,n:it.piezas.length},presentacion:{a:it.a, cliente:p.opciones},
+        visor:{alCerrar:()=>{
+          const color=capa?.dataset.variante;
+          variantes[i]=color || acabado(it.a);
+          variante.textContent=color?"Color elegido: "+color+" · Confirmar precio con el taller":"";
+          actualizar();
+        }}
+      });
+      capa=document.querySelector(".p-3d");
+    };
+  }
+  poner("hr","");
+  poner("p","Instalación adicional "+importe(p.instalacion)+" · Transporte adicional "+importe(p.transporte)+" · Descuento "+importe(p.descuento));
+  poner("h2","Total "+importe(p.total));
+  poner("p","Anticipo "+importe(p.anticipo)+" · Saldo "+importe(p.saldo));
+  poner("p","Entrega: "+p.plazo+" · Garantía: "+p.garantia+" · Validez: "+p.validez);
+  poner("p",p.condiciones);
+  poner("small","Enlace editable. Confirmá el importe con el taller. Abrir WhatsApp no envía mensajes ni registra aceptación.");
+  const consulta=poner("a","Consultar por WhatsApp"), aceptar=poner("a","Aceptar por WhatsApp");
+  function actualizar(){
+    for(const a of [consulta,aceptar]){
+      const msg=(a===consulta?"Quisiera consultar por":"Quiero aceptar")+" el presupuesto "+p.numero+" v"+p.revision+
+        " · "+variantes.map((v,i)=>(i+1)+". "+v).join("; ")+" · "+importe(p.total)+". ¿Me confirman el precio?";
+      a.href="https://wa.me/"+p.telefono+"?text="+encodeURIComponent(msg);
+    }
+  }
+  actualizar();
+} catch { main.textContent="No se pudo abrir esta propuesta. Pedí al taller un enlace completo o el PDF."; }
+</script></body></html>

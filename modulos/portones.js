@@ -14,7 +14,9 @@ import { cargarPro, urlPro } from "../licencia.js";
 import { ponerContexto, abrirPro, PRECIO } from "../hoja-pro.js";
 import { abrirSalida, activarBoton, cerrarSalida } from "../salida.js";
 import { armarTrabajos } from "../trabajos.js";
-import { abrir3D, cerrar3D } from "./portones3d.js";
+import { normalizar, elevacion } from "./presentacion.js";
+import { presupuesto } from "./comercial.js";
+import { abrir3D, cerrar3D, piezas3D } from "./portones3d.js";
 import { selectorVista } from "./visor3d.js";
 
 const CLAVE = "optimax-portones";
@@ -415,6 +417,7 @@ const PLANTILLA = `
         <p class="nota" id="p-elev-nota">Tocá una pieza para ver dónde va y su renglón en la lista.</p>
         </div>
         <div class="vista-3d" id="p-visor" hidden></div>
+        <button type="button" class="btn-sec" id="p-presentar">Presentación al cliente</button>
       </figure>
       <p class="nota p-aviso" id="p-avisos" hidden></p>
       <div class="p-candado" id="p-candado" hidden></div>
@@ -769,9 +772,29 @@ function armarEventos() {
   }
   $("#p-cotas").addEventListener("change", (e) => cambioCotas(e.target));
   $("#p-ampliar").addEventListener("click", abrirCompleta);
+  $("#p-presentar").onclick = () => {
+    clearTimeout(reloj);
+    calcular(medirPendiente);
+    medirPendiente = false;
+    if (!calc?.resultados[0] || calc.errores.length || calc.resultados.length !== 1) {
+      alert("Revisá el diseño antes de presentarlo."); return;
+    }
+    if (est.importados > 1 && !confirm("El archivo tiene " + est.importados +
+      " elementos. Solo está cargado el primero. ¿Presentar únicamente este diseño?")) return;
+    $("#p-2d").click();
+    const R = calc.resultados[0], it = est.item, opts = opciones3D(it);
+    const cotizar = (imagen, a) => presupuesto({ R, it, opts, a, imagen, precio: calc.costos?.precio, piezas: piezas3D(R, perfiles(), opts).piezas });
+    const sinWebGL = () => {
+      const a = normalizar(est.presentacion);
+      cotizar(elevacion(R, a), a);
+    };
+    abrir3D(R, perfiles(), { ...opts, visor: {sinWebGL}, presentacion: { a: est.presentacion, guardar: a => {
+      est.presentacion = normalizar(a); guardar();
+    }, cotizar } });
+  };
   vistas = selectorVista({
     plano: $("#p-2d"), boton3D: $("#p-3d"), dibujo: $("#p-plano"), destino: $("#p-visor"),
-    abrir: (visor) => abrir3D(calc.resultados[0], perfiles(), { ...opciones3D(est.item), visor }),
+    abrir: (visor) => abrir3D(calc.resultados[0], perfiles(), { ...opciones3D(est.item), presentacion: { a: est.presentacion }, visor }),
   });
   $("#p-admin").addEventListener("click", abrirPerfiles);
   $("#hoja-perfiles").addEventListener("close", cerrarPerfiles);
@@ -1253,7 +1276,7 @@ function datosTrabajo() {
     .map((m) => ({ nombre: m.nombre, forma: m.forma, medidas: m.medidas, largo: Number(m.largo) || 6000,
       precio: Number(m.precio) || 0, kg_m: 0 }));
   return { tipo: "portones", portones: {
-    version: 1, items: [P.itemParaPC(it)], corte: String(est.corte), colorear: true, cotas: !!est.cotas, filtro: "Todos",
+    version: 1, presentacion: normalizar(est.presentacion), items: [P.itemParaPC(it)], corte: String(est.corte), colorear: true, cotas: !!est.cotas, filtro: "Todos",
     costos: { soldadura_m: num(est.sold, 0), pintura_m2: num(est.pint, 0) }, perfiles: perfilesUsados,
     margen: String(est.margen ?? "1"),
   } };
@@ -1284,6 +1307,8 @@ async function cargarTrabajo(op) {
   for (const [k] of USOS) if (item[k] in cambio) item[k] = cambio[item[k]];
   est.item = item;
   renombrar();                                        // nombres automáticos; el ítem sigue a sus perfiles
+  est.importados = items.length;
+  est.presentacion = normalizar(p.presentacion);
   est.corte = String(p.corte ?? "3");
   est.cotas = !!p.cotas;
   const c = p.costos || {};
@@ -1298,6 +1323,8 @@ async function cargarTrabajo(op) {
 }
 
 async function nuevoTrabajo() {
+  est.importados = 0;
+  est.presentacion = {};
   est.item = P.normalizarItem({ ...ITEM_INICIAL });
   guardar();
   desmontar();

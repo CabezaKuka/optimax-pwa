@@ -64,7 +64,7 @@ export function selectorVista({ plano, boton3D, dibujo, destino, abrir }) {
  *   marca: texto de marca de agua sobre la vista (portones en la DEMO: «DEMO», 27-nov); no tapa los toques.
  */
 export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = false, fondo = "#eef1f4", entorno = null,
-  clase = "", pisoTextura = null, marca = "", destino = null, alCerrar = null }) {
+  clase = "", pisoTextura = null, marca = "", destino = null, alCerrar = null, sinWebGL = null }) {
   if (abierta) return;
   const capa = document.createElement("div");
   capa.className = `p-completa p-3d${destino ? " p-3d-integrado" : ""}${clase ? ` ${clase}` : ""}`;
@@ -109,9 +109,18 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   if (completa) capa.querySelector(".p-c-cerrar").focus();
   const lienzo = capa.querySelector(".p-3d-lienzo");
 
+  function alternativa() {
+    if (!sinWebGL || abierta !== est) return;
+    const b = document.createElement("button");
+    b.className = "btn-sec";
+    b.textContent = "Presupuestar con elevación 2D";
+    b.onclick = sinWebGL;
+    lienzo.append(b);
+  }
   let T;
   try { T = await import("../vendor/three.min.js"); } catch {
     if (abierta === est) lienzo.innerHTML = `<p class="error-txt">No se pudo cargar la vista 3D. Abrí la página con internet una vez para que quede guardada.</p>`;
+    alternativa();
     return;
   }
   if (abierta !== est) return;                            // la cerraron mientras cargaba
@@ -122,6 +131,7 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
       ? `<p class="error-txt">Brave está bloqueando la vista 3D: tocá el león, al lado de la dirección, apagá los escudos
         para este sitio y recargá la página.</p>`
       : `<p class="error-txt">Este equipo no puede mostrar 3D (WebGL).</p>`;
+    alternativa();
     return;
   }
   lienzo.innerHTML = "";
@@ -225,8 +235,24 @@ export async function abrirVisor({ armar, piso = false, margen = 200, zArriba = 
   capa.querySelector(".p-3d-frente").addEventListener("click", () => { girando = false; vista(0, 0); });
   capa.querySelector(".p-3d-girar").addEventListener("click", () => { girando = !girando; });
   lienzo.addEventListener("pointerdown", () => { girando = false; });
-  const cuadro = () => {
+  const actualizar = res.montar?.(capa, () => {
+    girando = false;
+    ctl.autoRotate = false;
+    try {
+      ren.setSize(1200 / ren.getPixelRatio(), 660 / ren.getPixelRatio(), false);
+      cam.aspect = 1200 / 660;
+      cam.updateProjectionMatrix();
+      vista(-22, 12);
+      ren.render(escena, cam);
+      return ren.domElement.toDataURL("image/jpeg", .9);
+    } finally {
+      medir();
+      vista(...inicial);
+    }
+  });
+  const cuadro = (ms) => {
     if (!vivo) return;
+    actualizar?.(ms);
     if (girando) { ctl.autoRotate = true; ctl.autoRotateSpeed = 2; } else ctl.autoRotate = false;
     ctl.update();
     ren.render(escena, cam);

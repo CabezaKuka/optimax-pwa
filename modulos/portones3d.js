@@ -25,6 +25,7 @@ import { abrirVisor, cerrarVisor } from "./visor3d.js";
 import { texturaLadrillo, texturaAdoquin, enMm, TILE_LADRILLO, TILE_ADOQUIN, COLOR_CEMENTO } from "./texturas3d.js";
 
 // Acero grafito, con el marco más oscuro que el relleno.
+import { controles, normalizar } from "./presentacion.js";
 const COLOR = { MARCO: "#454849", TRAVESANO: "#555a5d", BARRA: "#686e72", CHAPA: "#858d92" };
 const BORDE = "#313639";
 const REDONDOS = new Set(["tubo_red", "macizo_red"]);
@@ -55,7 +56,7 @@ export function entorno3D(R, tipo, zAdelante = 20, zAtras = -20, sobrepuesta = f
     const abierta = hojaMax + 100;                   // la hoja abierta entra entera detrás de la pared
     return {
       Columnas: [[-COLUMNA, 0, 0, alto, z0, z0 + COLUMNA], [W, W + COLUMNA, 0, alto, z0, z0 + COLUMNA]],
-      Paredes: [[-Math.max(LARGO_PARED, abierta), 0, 0, alto, z0, z0 + PARED], [W, W + LARGO_PARED, 0, alto, z0, z0 + PARED]],
+      Paredes: [[-Math.max(LARGO_PARED, abierta), 0, 0, alto, z0, z0 + PARED], [W, W + Math.max(LARGO_PARED, abierta), 0, alto, z0, z0 + PARED]],
     };
   }
   return {
@@ -132,13 +133,13 @@ export function piezas3D(R, perfiles, { espChapa = 1.5, pasantes = false, travAt
     const z1 = f.capa === "MARCO" ? d / 2 : z1Capa[fam[i]];
     const z0 = z1 - d;
     if (f.p && REDONDOS.has(f.p.forma)) {
-      piezas.push({ capa: f.capa, tipo: "cilindro", ...eje(f.pts), d: f.p.a, z: (z0 + z1) / 2 });
+      piezas.push({ hoja: R.hojaPorForma?.[i] ?? 0, capa: f.capa, tipo: "cilindro", ...eje(f.pts), d: f.p.a, z: (z0 + z1) / 2 });
     } else if (f.p && f.p.forma === "angulo" && f.p.t > 0 && f.p.t < d) {
-      piezas.push({ capa: f.capa, tipo: "extruir", pts: f.pts, z0: z1 - f.p.t, z1 });           // cara ancha
+      piezas.push({ hoja: R.hojaPorForma?.[i] ?? 0, capa: f.capa, tipo: "extruir", pts: f.pts, z0: z1 - f.p.t, z1 });           // cara ancha
       const ala = franjaBorde(f.pts, f.p.t);
-      if (ala.length >= 3) piezas.push({ capa: f.capa, tipo: "extruir", pts: ala, z0, z1: z1 - f.p.t });
+      if (ala.length >= 3) piezas.push({ hoja: R.hojaPorForma?.[i] ?? 0, capa: f.capa, tipo: "extruir", pts: ala, z0, z1: z1 - f.p.t });
     } else {
-      piezas.push({ capa: f.capa, tipo: "extruir", pts: f.pts, z0, z1 });
+      piezas.push({ hoja: R.hojaPorForma?.[i] ?? 0, capa: f.capa, tipo: "extruir", pts: f.pts, z0, z1 });
     }
   });
   return { piezas, n: R.formas.length, aviso };
@@ -187,7 +188,7 @@ function eje(pts) {
  * perfiles = {nombre: Perfil}; opts.piso = true para dibujar el piso (portones; la reja de ventana va en la pared).
  */
 export async function abrir3D(R, perfiles, { espChapa = 1.5, piso = false, pasantes = false, travAtras = false,
-  relleno = "", cruce = "cruzadas", chapaTrav = "atras", tipo = "", sobrepuesta = false, demo = false, visor = {} } = {}) {
+  relleno = "", cruce = "cruzadas", chapaTrav = "atras", tipo = "", sobrepuesta = false, demo = false, presentacion = {}, visual = null, visor = {} } = {}) {
   let zAdelante = 20, zAtras = -20;
   const reja = tipo === "reja_ventana";
   const entorno = piso || reja ? {
@@ -250,13 +251,15 @@ export async function abrir3D(R, perfiles, { espChapa = 1.5, piso = false, pasan
       }
       return mats[c];
     };
-    const agregar = (geo, c) => {
+    const panel = controles({ T, basura, grupo, R, tipo, mats, originales: COLOR, ...presentacion, a: normalizar(presentacion.a) });
+    const agregar = (geo, c, hoja) => {
+      enMm(T, geo, [580, 780]);
       const m = new T.Mesh(geo, material(c));
       const ed = new T.EdgesGeometry(geo, 30);
       basura.push(geo, ed);
-      grupo.add(m, new T.LineSegments(ed, lineas));
+      panel.bases[hoja].add(m, new T.LineSegments(ed, lineas));
     };
-    const { piezas: lista, n, aviso } = piezas3D(R, perfiles, { espChapa, pasantes, travAtras, relleno, cruce, chapaTrav });
+    const { piezas: lista, n, aviso } = visual || piezas3D(R, perfiles, { espChapa, pasantes, travAtras, relleno, cruce, chapaTrav });
     zAdelante = Math.max(0, ...lista.map((pz) => (pz.tipo === "cilindro" ? pz.z + pz.d / 2 : pz.z1)));
     zAtras = Math.min(0, ...lista.map((pz) => (pz.tipo === "cilindro" ? pz.z - pz.d / 2 : pz.z0)));
     const Y = new T.Vector3(0, 1, 0);
@@ -268,12 +271,12 @@ export async function abrir3D(R, perfiles, { espChapa = 1.5, piso = false, pasan
         sh.closePath();
         const geo = new T.ExtrudeGeometry(sh, { depth: pz.z1 - pz.z0, bevelEnabled: false });
         geo.translate(0, 0, pz.z0);
-        agregar(geo, pz.capa);
+        agregar(geo, pz.capa, pz.hoja);
       } else {
         const geo = new T.CylinderGeometry(pz.d / 2, pz.d / 2, pz.largo, 24);
         geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(Y, new T.Vector3(pz.dir[0], pz.dir[1], 0)));
         geo.translate(pz.centro[0], pz.centro[1], pz.z);
-        agregar(geo, pz.capa);
+        agregar(geo, pz.capa, pz.hoja);
       }
     }
     const planos = {};                                     // [z de atrás, z de adelante] por capa (para las pruebas)
@@ -283,7 +286,7 @@ export async function abrir3D(R, perfiles, { espChapa = 1.5, piso = false, pasan
       p[0] = Math.min(p[0], a0); p[1] = Math.max(p[1], a1);
     }
     // piezas del plano y cuerpos dibujados (para las pruebas)
-    return { aviso, datos: { piezas: String(n), cuerpos: String(lista.length), planos: JSON.stringify(planos) } };
+    return { montar: panel.montar, aviso, datos: { piezas: String(n), cuerpos: String(lista.length), planos: JSON.stringify(planos) } };
   } });
 }
 

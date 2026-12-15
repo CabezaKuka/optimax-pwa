@@ -1,7 +1,8 @@
 // Service worker: guarda la app para que ande sin internet. Al cambiar cualquier archivo, subir VERSION
 // (si no, los que ya la tienen siguen viendo la vieja hasta que se borre la caché).
-const VERSION = "optimax-pwa-71";
+const VERSION = "optimax-pwa-72";
 const ARCHIVOS = [
+  "vendor/qrcode.js", "vendor/pdf-lib.min.js", "modulos/presupuesto-pdf.js", "modulos/presentacion.js", "modulos/propuesta.js", "modulos/comercial.js", "ver.html", "vendor/three.min.js",
   "./", "index.html", "app.css", "app.js", "analytics.js", "vista.js", "manifest.webmanifest",
   "modulos.js", "inicio.js", "hoja-gesto.js", "instalar.js", "iconos.js", "licencia.js", "licencia-config.js", "vendor/ed25519.js", "hoja-pro.js", "pago-config.js", "precios.js", "salida.js", "trabajos.js", "modulos/chapa.js", "modulos/barras.js", "barras/motor.js",
   "modulos/guillotina.js", "guillotina/motor.js", "modulos/portones.js", "modulos/portones3d.js", "modulos/texturas3d.js", "modulos/visor3d.js", "modulos/chapa3d.js", "portones/motor.js", "portones/modelos.js", "barras/trabajador.js",
@@ -36,10 +37,10 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-  // three.js (vista 3D, ~600 KB) y las imágenes de los modelos de portón (~700 KB) no van en la instalación: se
+  // Las imágenes de los modelos de portón (~700 KB) no van en la instalación: se
   // guardan la primera vez que se usan (abrir el 3D, ver la galería)
   const ruta = new URL(req.url).pathname;
-  const alUsar = ruta.endsWith("/vendor/three.min.js") || /\/img\/modelos\/[^/]+\.webp$/.test(ruta);
+  const alUsar = /\/img\/modelos\/[^/]+\.webp$/.test(ruta);
   e.respondWith(caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true })).then((r) => r ||
     fetch(req).then((resp) => {
       if (alUsar && resp.ok) { const copia = resp.clone(); caches.open(VERSION).then((c) => c.put(req, copia)); }
